@@ -9,7 +9,7 @@ name: Schiffsposition abholen
 
 on:
   schedule:
-    - cron: "17 * * * *"          # Rückversicherung: stößt die Kette wieder an, wenn kein Lauf aktiv ist
+    - cron: "7,27,47 * * * *"     # Rückversicherung: stößt die Kette wieder an, wenn kein Lauf aktiv ist
   workflow_dispatch:
     inputs:
       diag:
@@ -107,9 +107,26 @@ jobs:
           done
           echo "$N Abfragen in diesem Lauf."
 
-      # Nur nach einem sauber beendeten Lauf – ein Fehler gleich zu Beginn darf keine Endlosschleife auslösen.
+  # Startet den Folgelauf – auf einem eigenen Runner, damit die Kette auch weiterläuft, wenn GitHub den Runner des
+  # Dauerlaufs mittendrin beendet (so geschehen am 29. Nov. 2026 nach gut zwei Stunden). Nicht nach einem Abbruch von
+  # Hand und nicht, wenn der Lauf schon in den ersten zehn Minuten scheitert: Das wäre eine Endlosschleife.
+  weiter:
+    needs: position
+    if: ${{ always() && !cancelled() && !inputs.diag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
       - name: Folgelauf starten
-        if: ${{ success() && !inputs.diag }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run position.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+          RESULT: ${{ needs.position.result }}
+        run: |
+          STARTED="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)"
+          AGE=$(( $(date -u +%s) - $(date -u -d "$STARTED" +%s) ))
+          echo "Dauerlauf: $RESULT nach $(( AGE / 60 )) Minuten"
+          if [ "$RESULT" = "success" ] || [ "$AGE" -ge 600 ]; then
+            gh workflow run position.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+          else
+            echo "::error::Dauerlauf nach weniger als zehn Minuten gescheitert – kein Folgelauf. Bitte Protokoll ansehen."
+            exit 1
+          fi

@@ -2118,6 +2118,62 @@ function computeClockChanges(){
   return out;
 }
 const CLOCK_CHANGES = computeClockChanges();
+
+/* ---------- Bordzeit laut Fahrplan ----------
+   Die Uhr an Bord richtet sich nicht nach der Position, sondern nach den Häfen: Sie zeigt die Zeit des letzten Hafens
+   und wird auf See in Schritten von meist einer Stunde auf die Zeit des nächsten umgestellt, üblicherweise um 02:00 Uhr.
+   Die genaue Nacht nennt das Bordprogramm; hier werden die Schritte gleichmäßig auf die Nächte der Etappe verteilt,
+   der letzte in der Nacht vor der Ankunft. An der Datumsgrenze springt der Kalender um einen Tag.
+   Ergebnis ist eine Verschiebung zu UTC in Minuten (kann über die Datumsgrenze hinweg auch +13 Std. sein). */
+const _legClock = new Map();
+function legClock(i){
+  if(_legClock.has(i)) return _legClock.get(i);
+  const a = CALLS[i], b = CALLS[i + 1];
+  const A = tzOffsetMin(a.depUtc, a.tz);
+  let diff = tzOffsetMin(b.arrUtc, b.tz) - A, dl = 0;
+  if(diff > 720){ diff -= 1440; dl = 1; } else if(diff < -720){ diff += 1440; dl = -1; }
+  /* Schritte von einer Stunde, ein Rest (halbe Stunde, z. B. Sri Lanka) zum Schluss */
+  const n = Math.ceil(Math.abs(diff) / 60), sign = Math.sign(diff);
+  const stepOf = k => sign * (k < n || Math.abs(diff) % 60 === 0 ? 60 : Math.abs(diff) % 60);
+  /* Nächte der Etappe: jedes 02:00 Uhr Bordzeit zwischen Abfahrt und Ankunft */
+  const firstNight = Math.ceil((a.depUtc + A * 60000 - 2 * 3600000) / 86400000) * 86400000 + 2 * 3600000 - A * 60000;
+  const M = Math.max(0, Math.ceil((b.arrUtc - firstNight) / 86400000));
+  const steps = [];
+  let off = A, t = firstNight;
+  for(let m = 1, k = 1; k <= n; m++){
+    if(t >= b.arrUtc){ for(; k <= n; k++){ off += stepOf(k); steps.push({t:b.arrUtc, off}); } break; }      /* keine Nacht übrig: bei Ankunft */
+    let applied = 0;
+    for(; k <= n && Math.ceil(k * M / n) <= m; k++){ off += stepOf(k); applied += stepOf(k); steps.push({t, off}); }
+    t += 86400000 - applied * 60000;          /* nächstes 02:00 Uhr nach der neuen Bordzeit */
+  }
+  let cross = null;
+  if(dl){
+    const ev = EVENTS_DL.find(e => e.t > a.depUtc && e.t < b.arrUtc);
+    cross = {t: ev ? ev.t : (a.depUtc + b.arrUtc) / 2, add: dl * 1440};
+  }
+  const res = {A, steps, cross};
+  _legClock.set(i, res);
+  return res;
+}
+/* Zeitpunkte der Datumsgrenze je Etappe (Großkreis-Schätzung wie bei den Höhepunkten der Reise) */
+const EVENTS_DL = [];
+function shipOffsetAt(t){
+  const first = CALLS[0], last = CALLS[CALLS.length - 1];
+  if(t < first.depUtc) return tzOffsetMin(t, first.tz);
+  if(t >= last.arrUtc) return tzOffsetMin(t, last.tz);
+  for(let i = 0; i < CALLS.length - 1; i++){
+    const a = CALLS[i], b = CALLS[i + 1];
+    if(a.arrUtc && t >= a.arrUtc && t < a.depUtc) return tzOffsetMin(t, a.tz);
+    if(t >= a.depUtc && t < b.arrUtc){
+      const c = legClock(i);
+      let off = c.A;
+      c.steps.forEach(st => { if(t >= st.t) off = st.off; });
+      if(c.cross && t >= c.cross.t) off += c.cross.add;
+      return off;
+    }
+  }
+  return tzOffsetMin(t, last.tz);
+}
 function fmtDiff(min){
   const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
   const t = h && m ? `${h} Std. ${m} Min.` : h ? `${h} Std.` : `${m} Min.`;
@@ -2133,6 +2189,13 @@ function clockText(ch){
 function nextClockChange(now){
   return CLOCK_CHANGES.find(ch => ch.at > now) || null;
 }
+/* „Die Seite rechnet mit: Nacht auf Sa, 5. Dez …“ – so, wie die Bordzeit in der Bordkarte umspringt */
+function clockNights(i){
+  const c = legClock(i);
+  if(!c.steps.length) return "";
+  const days = [...new Set(c.steps.map(st => dateIn(st.t, st.off + (c.cross && st.t >= c.cross.t ? c.cross.add : 0))))];
+  return ` Die Seite rechnet mit der Umstellung in der Nacht auf ${days.join(", ")}.`;
+}
 function renderTzDialog(){
   const now = Date.now();
   const next = nextClockChange(now);
@@ -2145,7 +2208,7 @@ function renderTzDialog(){
     return `<li class="${cls}">${icon("clock")}
       <b>${clockText(ch)}</b>
       <span>Zwischen ${a.n.split(" | ")[0]} (${zoneTag(a.depUtc || a.arrUtc, a.tz)}) und ${b.n.split(" | ")[0]} (${zoneTag(b.arrUtc || b.depUtc, b.tz)}),
-      Ankunft ${dateIn(b.arrUtc || b.depUtc, b.tz)} · Tag ${b.d1}.${spread}</span></li>`;
+      Ankunft ${dateIn(b.arrUtc || b.depUtc, b.tz)} · Tag ${b.d1}.${spread}${clockNights(ch.from)}</span></li>`;
   }).join("");
   const back = CLOCK_CHANGES.filter(c => c.diff < 0).length, fwd = CLOCK_CHANGES.filter(c => c.diff > 0).length;
   el("tzBody").innerHTML = `
@@ -2597,6 +2660,7 @@ function computeEvents(){
   return ev.sort((x, y) => x.t - y.t);
 }
 const EVENTS = computeEvents();
+EVENTS.forEach(e => { if(e.key === "datumsgrenze") EVENTS_DL.push(e); });
 const FAR = EVENTS.find(e => e.key === "weitester");
 const nextEvent = now => EVENTS.find(e => e.t > now) || null;
 
@@ -2615,12 +2679,8 @@ function loadHighlights(){
 }
 const hlPos = fix => ({lat:fix.lat, lon:fix.lon, cog:fix.cog, sog:fix.sog, t:fix.t, live:fix.live && !fix.stale});
 const hlState = (it, fix, now) => Unterwegs.state(it, hlPos(fix), now, CALLS);
-/* Uhrzeit an Bord zur Passage: Zone des näher gelegenen Hafens der Etappe */
-function hlZone(it){
-  if(it.inCall >= 0) return CALLS[it.inCall].tz;
-  const a = CALLS[it.from], b = CALLS[it.to];
-  return distNm(a.lat, a.lon, it.lat, it.lon) <= distNm(b.lat, b.lon, it.lat, it.lon) ? a.tz : b.tz;
-}
+/* Uhrzeit an Bord zur Passage: Bordzeit laut Fahrplan */
+const hlZone = it => shipOffsetAt(it.tPlan);
 function hlWhen(it){
   if(!it.tPlan) return "";
   const z = hlZone(it), same = offsetOf(it.tPlan, z) === offsetOf(it.tPlan, HOME.tz);
@@ -3082,7 +3142,7 @@ function deltaBadge(delta){
 function renderNow(){
   const now = Date.now();
   const fix = livePos();
-  const zone = shipZoneOf(fix);
+  const zone = shipOffsetAt(now);
   const c = fix.portIdx >= 0 ? CALLS[fix.portIdx] : null;
   const nextIdx = fix.nextIdx >= 0 ? fix.nextIdx : nextCallIdx(now);
   const claim = fix.live || fix.phase !== "pre";
@@ -3122,7 +3182,7 @@ function renderNow(){
   const clockZone = claim ? zone : CALLS[0].tz;
   el("nowClock").textContent = clockIn(now, clockZone);
   el("nowTz").textContent = claim
-    ? zoneTag(now, zone) + (typeof zone === "string" ? "" : " (nautisch)")
+    ? zoneTag(now, zone) + (fix.phase === "sea" ? " · laut Fahrplan" : "")
     : `${zoneTag(now, CALLS[0].tz)}, Starthafen`;
 
   /* Kennzahlen */
@@ -3597,7 +3657,7 @@ const SHIP_FACTS = [["Reederei", SHIP.line], ["IMO", SHIP.imo], ["MMSI", SHIP.mm
   ["Flagge", "Italien"], ["Baujahr", "2010, Fincantieri"], ["Länge", "294 m"], ["Passagiere", "2.260 bis 2.828"], ["Besatzung", "934"]];
 
 function renderShipSheet(){
-  const now = Date.now(), fix = livePos(), zone = shipZoneOf(fix);
+  const now = Date.now(), fix = livePos(), zone = shipOffsetAt(now);
   const claim = fix.live || fix.phase !== "pre";
   const c = fix.portIdx >= 0 ? CALLS[fix.portIdx] : null;
   const nextIdx = fix.nextIdx >= 0 ? fix.nextIdx : nextCallIdx(now);
