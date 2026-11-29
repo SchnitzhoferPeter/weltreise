@@ -1,9 +1,10 @@
 {
  "sent": {
   "barcelona-lissabon-cabo-espichel": {
-   "near": 1795947192284
+   "near": 1795947192284,
+   "pass": 1795949652699
   }
  },
- "checked": "2026-11-29T10:46:57.125Z",
+ "checked": "2026-11-29T10:54:12.699Z",
  "basis": "ais"
 }
