@@ -1,5 +1,9 @@
 {
- "sent": {},
- "checked": "2026-11-29T10:06:57.084Z",
- "basis": "fahrplan"
+ "sent": {
+  "barcelona-lissabon-cabo-espichel": {
+   "near": 1795947192284
+  }
+ },
+ "checked": "2026-11-29T10:13:12.284Z",
+ "basis": "ais"
 }
