@@ -116,8 +116,8 @@ Repository die Position serverseitig und die Seite liest nur noch das Ergebnis:
    **Dauerlauf statt Zeitplan:** GitHub startet Zeitplan-Jobs nur nach Möglichkeit. Gemessen bis 28. Nov. 2026
    waren es 3 bis 5 Starts am Tag statt der eingestellten 144 (mittlerer Abstand 4,5 Stunden, alle Läufe
    fehlerfrei) – das Schiff wurde also meist gar nicht abgefragt. Deshalb bleibt ein Lauf jetzt gut fünf Stunden
-   aktiv und startet am Ende selbst den nächsten; der stündliche Zeitplan ist nur noch die Rückversicherung,
-   falls die Kette reißt. Nach dem Übernehmen nach `main` einmal unter „Actions“ von Hand starten.
+   aktiv; danach startet ein zweiter kleiner Job den nächsten Lauf – auch dann, wenn GitHub den Runner mittendrin
+   beendet. Der Zeitplan (alle 20 Minuten) ist nur noch die Rückversicherung, falls die Kette doch reißt. Nach dem Übernehmen nach `main` einmal unter „Actions“ von Hand starten.
    Veröffentlicht wird nur bei wesentlicher Änderung (neue Position, Empfang ja/nein, gemeldete Wegmarke) und
    sonst alle 30 Minuten, damit der Branch klein bleibt. Neben der normalen Positionsmeldung nimmt das Skript
    auch die AIS-Langstreckenmeldung (Typ 27) an.
