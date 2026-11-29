@@ -28,7 +28,7 @@ jobs:
           echo "Datenbank: $URL"
           echo
           echo "== Ohne Anmeldung (muss abgewiesen werden) =="
-          for P in "" "/excursions" "/visits"; do
+          for P in "" "/excursions" "/visits" "/push" "/pos"; do
             CODE="$(curl -sS -o /dev/null -w '%{http_code}' "$URL$P.json?shallow=true")"
             echo "GET $P.json → HTTP $CODE"
             if [ "$CODE" = "200" ]; then echo "::error::$URL$P.json ist ohne Anmeldung lesbar – Regeln aus database.rules.json einspielen"; FAIL=1; fi
@@ -56,6 +56,9 @@ jobs:
           }
           check "Ausflüge lesen" 200 "$URL/excursions.json?shallow=true&auth=$TOKEN"
           check "Besuche lesen" 200 "$URL/visits.json?shallow=true&auth=$TOKEN"
+          check "Push-Anmeldungen lesen (Regeln für Benachrichtigungen eingespielt?)" 200 "$URL/push.json?shallow=true&auth=$TOKEN"
+          check "GPS-Position lesen (Regeln für das Handy an Bord eingespielt?)" 200 "$URL/pos.json?shallow=true&auth=$TOKEN"
+          check "GPS-Position mit unsinnigen Werten schreiben (muss abgewiesen werden)" 401 -X PUT -H 'Content-Type: application/json' -d '{"lat":999,"lon":0,"t":1}' "$URL/pos/ship.json?auth=$TOKEN"
           check "Probe schreiben" 200 -X PUT -H 'Content-Type: application/json' -d "{\"at\":\"$(date -u +%FT%TZ)\",\"from\":\"github-action\"}" "$URL/_probe.json?auth=$TOKEN"
           check "Probe löschen" 200 -X DELETE "$URL/_probe.json?auth=$TOKEN"
           check "Gesamte Datenbank lesen (muss abgewiesen werden)" 401 "$URL/.json?shallow=true&auth=$TOKEN"
