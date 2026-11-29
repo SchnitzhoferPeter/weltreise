@@ -17,7 +17,9 @@ Der Entwurf liegt als Design-Canvas vor: https://claude.ai/code/artifact/2898c28
 
 **Bordkarte (Livestatus, rechts oben)**
 - Status: im Hafen, auf See, vor der Reise oder angekommen
-- Bordzeit an der Schiffsposition (Zeitzone der Position, sonst nautische Zonenzeit)
+- Bordzeit laut Fahrplan: im Hafen die Ortszeit, auf See die Zeit des letzten Hafens, in Schritten von einer Stunde
+  auf die des nächsten umgestellt (gleichmäßig auf die Nächte der Etappe verteilt, der letzte Schritt in der Nacht vor
+  der Ankunft). Die tatsächliche Nacht nennt das Bordprogramm; die angenommenen Nächte stehen unter „Zeitumstellungen“
 - Position, Fahrt über Grund, Kurs, Wetter am Schiff, Seegang und Wassertemperatur
   (mit Einordnung: badewarm, angenehm, frisch, kalt)
 - Nächster Hafen mit geplanter Ankunft, Distanz in Seemeilen und **erwarteter Ankunft**
