@@ -1,7 +1,7 @@
 {
-  "checked": "2026-12-01T09:09:36.444Z",
+  "checked": "2026-12-01T09:34:36.937Z",
   "received": false,
   "listenedSeconds": 240,
-  "error": null,
+  "error": "Received network error or non-101 status code.",
   "mmsi": "247282900"
 }
