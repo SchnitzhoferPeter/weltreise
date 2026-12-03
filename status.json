@@ -1,7 +1,7 @@
 {
-  "checked": "2026-12-03T06:26:59.922Z",
-  "received": false,
-  "listenedSeconds": 240,
+  "checked": "2026-12-03T06:28:22.712Z",
+  "received": true,
+  "listenedSeconds": 56,
   "error": null,
   "mmsi": "247282900"
 }
