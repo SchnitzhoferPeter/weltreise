@@ -27,8 +27,11 @@
   "ponta-delgada-praia-da-vitoria-ponta-da-ferraria-und-sete-cidades": {
    "near": 1796239992078,
    "pass": 1796242018764
+  },
+  "ponta-delgada-praia-da-vitoria-ilheus-das-cabras-und-monte-brasil": {
+   "near": 1796282186895
   }
  },
- "checked": "2026-12-03T07:11:26.607Z",
- "basis": "ais"
+ "checked": "2026-12-03T07:16:26.895Z",
+ "basis": "fahrplan"
 }
