@@ -1,11 +1,11 @@
 {
-  "lat": 38.11435,
-  "lon": -28.85224,
-  "sog": 20,
+  "lat": 38.10802,
+  "lon": -28.88995,
+  "sog": 19.7,
   "cog": 258,
-  "heading": 257,
+  "heading": 258,
   "navStatus": 0,
   "shipName": "COSTA DELIZIOSA",
-  "timestamp": "2026-12-04T00:16:21.160Z",
+  "timestamp": "2026-12-04T00:21:52.588Z",
   "source": "aisstream.io, terrestrisches AIS, über GitHub Action"
 }
