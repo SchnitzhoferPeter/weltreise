@@ -200,11 +200,26 @@ Koordinaten, Reihenfolge und Seiten sind aus Seekarten-Wissen zusammengestellt u
 
 ## Reisetagebuch (FindPenguins)
 
-Erlebtes wird nicht in der App notiert, sondern in FindPenguins gepostet. `data/tagebuch.json`
-enthält den Freigabelink des privaten Trips; der Knopf **Tagebuch** und der Verweis in jedem
-Hafendetail öffnen ihn direkt. Wird der Trip einmal öffentlich, kann in `embed` die
-Einbettungsadresse (`https://findpenguins.com/embed/<nutzer>/trip/<trip>?v=1`) eingetragen werden –
-dann zeigt die Seite den Trip in einem eigenen Bereich.
+Erlebtes wird nicht in der App notiert, sondern in FindPenguins gepostet – und erscheint von dort in der App:
+
+- **Im Hafenblatt** stehen unter „Was wir hier erlebt haben“ die Einträge zu diesem Hafen, mit Fotos und Text.
+- **An Seetagen** führt in der Routenliste „Tagebuch: …“ zum Eintrag.
+- **Der Knopf Tagebuch** (`index.html#tagebuch`) zeigt alle Einträge, die neuesten zuerst.
+- **Auf der Karte** trägt jeder Hafen mit Eintrag eine runde Fotomarke mit dem Titelbild des neuesten Eintrags, bei
+  mehreren Einträgen mit Anzahl. Antippen öffnet das Hafenblatt beim Tagebuch. Das Vorschaubild kommt direkt von
+  FindPenguins (`media.fp-files.com`); gespeichert wird nur der Dateiname.
+
+So funktioniert es: FindPenguins hat keine Schnittstelle. Der Positions-Job liest deshalb etwa jede halbe Stunde die
+Trip-Seite (`scripts/fetch-diary.mjs`, Adresse im Feld `liste` von `data/tagebuch.json`) und legt je Eintrag Kennung,
+Titel, Datum, Ort und Anzahl der Fotos als `tagebuch.json` auf den Branch `position-data`. Texte und Fotos werden nicht
+kopiert: Die App zeigt jeden Eintrag über die offizielle Einbettung von FindPenguins
+(`findpenguins.com/embed/<nutzer>/footprint/<kennung>`), die Höhe meldet die Einbettung selbst. Zugeordnet wird zuerst
+über den Titel (Hafenname, höchstens zwei Tage Abstand zum Anlauf), sonst über das Datum; was auf keinen Hafentag fällt,
+gilt als Eintrag von See. `data/tagebuch-eintraege.json` ist der Stand vom 5. Dez. 2026 als Rückfall.
+
+Grenzen: Ändert FindPenguins den Aufbau der Trip-Seite, bleibt die letzte gute Liste stehen, bis das Skript angepasst
+ist. Die Einbettung zeigt den Anfang des Textes und die Fotos; der ganze Eintrag samt Kommentaren öffnet sich in
+FindPenguins. `url` in `data/tagebuch.json` ist der Freigabelink des Trips für den Knopf „In FindPenguins öffnen“.
 
 ## Gemeinsame Landausflüge
 
