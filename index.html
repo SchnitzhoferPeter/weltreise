@@ -356,6 +356,18 @@ svg.ic{width:22px;height:22px;flex:0 0 auto;stroke:currentColor;fill:none;stroke
 .diary-intro{padding:18px 22px 6px;display:flex;flex-direction:column;gap:6px}
 .diary-intro h2{margin:0;font-family:'Newsreader',Georgia,serif;font-size:30px;font-weight:700;line-height:1.1}
 .diary-intro p{margin:0;font-size:16px;color:var(--ink-2)}
+.fp-card{margin:14px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.fp-card header{padding:12px 14px 10px;background:var(--card);border-bottom:1px solid var(--line-soft)}
+.fp-card header b{display:block;font-family:'Newsreader',Georgia,serif;font-size:21px;line-height:1.2;color:var(--ink)}
+.fp-card header span{display:block;font-size:14px;color:var(--ink-2);margin-top:3px}
+.fp-card iframe{display:block;width:100%;height:560px;border:0;background:#fff}
+.fp-card footer{padding:10px 14px;background:var(--card);border-top:1px solid var(--line-soft);font-size:14px}
+.fp-card footer a{color:var(--brass);font-weight:600}
+.fp-list{padding:0 22px 30px}
+.fp-day{margin:22px 0 0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brass)}
+.sea-fp{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sea-fp button{font-size:14px;color:var(--live);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-align:left;padding:2px 0}
+@media (max-width:980px){ .fp-list{padding:0 16px 30px} }
 .diary-frame{margin:14px 22px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);min-height:70vh}
 .diary-frame iframe{display:block;width:100%;height:78vh;border:0;background:var(--card)}
 @media (max-width:980px){ .diary-frame{margin:12px 16px 0;min-height:60vh} .diary-frame iframe{height:72vh} }
@@ -1739,7 +1751,8 @@ function renderList(){
         const from = CALLS[i-1].d2 + 1, to = c.d1 - 1;
         html += `<li class="sea"><span class="wave">${icon("wave")}</span><div>
           <b>${gap === 1 ? "Seetag" : gap + " Seetage"}</b>
-          <span>${gap === 1 ? fmtDM(from) : `${fmtDM(from)} bis ${fmtDM(to)}`} · ${c.r === CALLS[i-1].r ? c.r : CALLS[i-1].r + " → " + c.r}</span></div></li>`;
+          <span>${gap === 1 ? fmtDM(from) : `${fmtDM(from)} bis ${fmtDM(to)}`} · ${c.r === CALLS[i-1].r ? c.r : CALLS[i-1].r + " → " + c.r}</span>
+          ${(() => { const fp = diaryAtSea(from, to); return fp.length ? `<span class="sea-fp">${fp.map(e => `<button type="button" data-fp="${e.id}">Tagebuch: ${esc(e.title)}</button>`).join("")}</span>` : ""; })()}</div></li>`;
       }
       const ch = CLOCK_CHANGES.find(x => x.to === i);
       if(ch) html += `<li class="clockrow">${icon("clock")}<span>${clockText(ch)} · Bordzeit dann ${zoneTag(c.arrUtc || c.depUtc, c.tz)}</span></li>`;
@@ -1751,7 +1764,8 @@ function renderList(){
     const times = stayLines(c).join("<br>");
     const exc = excursionsFor(i).length;
     const sub = [c.c, c.transit ? `<span class="tag">Kanalpassage, kein Landgang</span>`
-      : exc ? `<span class="tag">${exc} ${exc === 1 ? "Landausflug" : "Landausflüge"}</span>` : `dort jetzt ${clockIn(now, c.tz)}`].join(" · ");
+      : exc ? `<span class="tag">${exc} ${exc === 1 ? "Landausflug" : "Landausflüge"}</span>` : `dort jetzt ${clockIn(now, c.tz)}`]
+      .concat(diaryFor(i).length ? [`<span class="tag">${diaryFor(i).length === 1 ? "Tagebuch-Eintrag" : diaryFor(i).length + " Tagebuch-Einträge"}</span>`] : []).join(" · ");
     html += `<li><button class="stop${i === activeIdx ? " is-active" : ""}${past ? " is-past" : ""}${i === nextI && now >= CALLS[0].depUtc ? " is-next" : ""}" data-i="${i}">
         <span class="day-no num"><i>${icon(c.transit ? "wave" : "anchor")}Tag ${c.d1}${c.d2 > c.d1 ? "–" + c.d2 : ""}</i><small>${c.d2 > c.d1 ? `${dateOf(c.d1).getUTCDate()}.–${fmtShort(c.d2)}` : fmtShort(c.d1)}</small></span>
         <span style="min-width:0"><span class="name">${c.n.replace(" | ", ", ")}</span><span class="sub">${sub}</span></span>
@@ -1761,6 +1775,8 @@ function renderList(){
   stopsEl.innerHTML = shown ? html : `<li class="empty">Kein Hafen gefunden. Suchbegriff anpassen oder Filter lösen.</li>`;
 }
 stopsEl.addEventListener("click", e => {
+  const fp = e.target.closest("button[data-fp]");
+  if(fp) return openDiary(fp.dataset.fp);
   const btn = e.target.closest(".stop");
   if(btn) select(+btn.dataset.i, true);
 });
@@ -3666,16 +3682,8 @@ function renderSheet(i){
     catch(err){ e.target.textContent = "Kopieren nicht möglich"; }
   });
 
-  /* Verweis aufs Tagebuch */
-  if(diary.url){
-    const dh = el("diaryHint");
-    dh.hidden = false;
-    dh.innerHTML = diary.embed
-      ? `Was hier erlebt wurde, steht im <a href="#" id="diaryOpen">Reisetagebuch auf FindPenguins</a> – mit Fotos und Text von Bord.`
-      : `Was hier erlebt wurde, steht im <a href="${esc(diary.url)}" target="_blank" rel="noopener">Reisetagebuch auf FindPenguins</a> – mit Fotos und Text von Bord.`;
-    const dl = el("diaryOpen");
-    if(dl) dl.addEventListener("click", e => { e.preventDefault(); openDiary(); });
-  }
+  /* Tagebuch: Einträge zu diesem Hafen */
+  renderDiaryHint(i);
   el("shareBtn").addEventListener("click", async e => {
     const url = location.origin + location.pathname + `#hafen-${i}`;
     try{ await navigator.clipboard.writeText(url); e.target.textContent = "Link kopiert"; }
@@ -3813,6 +3821,79 @@ function showSheet(){
   }
   setTimeout(() => map.invalidateSize(), 50);
 }
+/* ---------- Tagebuch-Einträge aus FindPenguins ----------
+   Der Positions-Job liest etwa jede halbe Stunde die Liste der Einträge von der Trip-Seite (scripts/fetch-diary.mjs)
+   und legt Kennung, Titel, Datum und Ort auf den Branch position-data. Texte und Fotos bleiben bei FindPenguins:
+   Die App zeigt jeden Eintrag über dessen offizielle Einbettung – im Hafenblatt des passenden Hafens, an Seetagen
+   in der Routenliste und gesammelt unter „Tagebuch“. */
+let diaryEntries = [], diaryUser = "";
+const normName = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/* Zuordnung: zuerst über den Titel (Hafenname, höchstens zwei Tage Abstand), sonst über das Datum */
+function diaryCallFor(e){
+  const day = Math.round((Date.parse(e.date + "T00:00:00Z") - START) / 86400000) + 1;
+  const t = normName(e.title);
+  let best = -1, gap = 9;
+  if(t.length >= 4) CALLS.forEach((c, i) => {
+    if(c.transit) return;
+    const names = c.n.split(" | ").concat(c.w || []).map(normName).filter(n => n.length >= 4);
+    if(!names.some(n => t.includes(n) || n.includes(t))) return;
+    const g = day < c.d1 ? c.d1 - day : day > c.d2 ? day - c.d2 : 0;
+    if(g <= 2 && g < gap){ gap = g; best = i; }
+  });
+  if(best < 0 && day >= 1 && day <= TOTAL_DAYS && dayOwner[day] >= 0) best = dayOwner[day];
+  return {day, call:best};
+}
+async function loadDiaryEntries(){
+  const bust = "?_=" + Math.floor(Date.now() / 300000);
+  let d = null;
+  try{ d = await fetchJson(POS_REMOTE + "tagebuch.json" + bust); }catch(e){}
+  if(!d || !Array.isArray(d.entries)){ try{ d = await fetchJson("data/tagebuch-eintraege.json" + bust); }catch(e){ d = null; } }
+  if(!d || !Array.isArray(d.entries) || !/^[0-9a-z]{6,30}$/i.test(d.user || "")) return false;
+  const list = d.entries.filter(e => e && /^[0-9a-z-]{10,60}$/i.test(e.id || "") && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ""))
+    .map(e => Object.assign({id:e.id, title:String(e.title || "Eintrag").slice(0, 120), date:e.date, ort:String(e.ort || "").slice(0, 80), fotos:+e.fotos || 0}, diaryCallFor(e)));
+  const changed = JSON.stringify(list) !== JSON.stringify(diaryEntries);
+  diaryEntries = list; diaryUser = d.user;
+  el("diaryBtn").hidden = !diary.url && !list.length;
+  return changed;
+}
+const diaryFor = i => diaryEntries.filter(e => e.call === i);
+const diaryAtSea = (from, to) => diaryEntries.filter(e => e.call < 0 && e.day >= from && e.day <= to);
+const fpUrl = e => `https://findpenguins.com/${diaryUser}/footprint/${e.id}`;
+function fpCard(e){
+  const where = e.call >= 0 ? short(CALLS[e.call].n) : "auf See";
+  return `<article class="fp-card" id="fp-${e.id}">
+    <header><b>${esc(e.title)}</b><span>Tag ${e.day} · ${fmtDM(e.day)} · ${esc(where)}${e.ort ? " · " + esc(e.ort) : ""}${e.fotos ? ` · ${e.fotos} ${e.fotos === 1 ? "Foto" : "Fotos"}` : ""}</span></header>
+    <iframe name="fp-${e.id}" src="https://findpenguins.com/embed/${diaryUser}/footprint/${e.id}?v=1" title="Tagebuch-Eintrag ${esc(e.title)}" loading="lazy" scrolling="no" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <footer><a href="${fpUrl(e)}" target="_blank" rel="noopener">Ganzen Eintrag mit allen Fotos in FindPenguins öffnen ↗</a></footer>
+  </article>`;
+}
+/* Die Einbettung meldet ihre Höhe – so passt das Fenster ohne Rollbalken */
+addEventListener("message", ev => {
+  if(ev.origin !== "https://findpenguins.com") return;
+  let d = ev.data;
+  if(typeof d === "string"){ try{ d = JSON.parse(d); }catch(e){ return; } }
+  if(!d || !isFinite(d.height) || typeof d.id !== "string" || !/^fp-[0-9a-z-]+$/i.test(d.id)) return;
+  const frame = document.querySelector(`iframe[name="${d.id}"]`);
+  if(frame && d.height > 80) frame.style.height = Math.min(6000, Math.ceil(d.height) + 4) + "px";
+});
+function renderDiaryHint(i){
+  const dh = el("diaryHint"), c = CALLS[i];
+  if(!dh || !c) return;
+  const list = diaryFor(i);
+  const trip = diary.url ? `<a href="#" data-diary="1">Reisetagebuch</a>` : "Reisetagebuch";
+  if(!list.length){
+    dh.hidden = !diary.url;
+    dh.innerHTML = `Zu diesem Hafen gibt es noch keinen Eintrag im ${trip}. Sobald an Bord einer geschrieben ist, erscheint er hier – mit Fotos und Text aus FindPenguins.`;
+  } else {
+    dh.hidden = false;
+    dh.innerHTML = `<b style="font-size:17px">Was wir hier erlebt haben</b>
+      <div style="font-size:14px;color:var(--ink-2);margin-top:2px">${list.length === 1 ? "Ein Eintrag" : list.length + " Einträge"} aus dem ${trip} auf FindPenguins</div>
+      ${list.map(fpCard).join("")}`;
+  }
+  const dl = dh.querySelector("a[data-diary]");
+  if(dl) dl.addEventListener("click", e => { e.preventDefault(); openDiary(); });
+}
+
 /* ---------- Reisetagebuch: FindPenguins eingebettet ---------- */
 const diary = {title:"", url:"", embed:""};
 async function loadDiaryConfig(){
@@ -3826,28 +3907,35 @@ async function loadDiaryConfig(){
   el("diaryBtn").hidden = !diary.url;
 }
 function renderDiarySheet(){
+  const list = diaryEntries.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  let html = "", day = 0;
+  list.forEach(e => {
+    if(e.day !== day){ day = e.day; html += `<div class="fp-day">Tag ${e.day} · ${fmtFull(e.day)}</div>`; }
+    html += fpCard(e);
+  });
   sheetBody.innerHTML = `
     <div class="diary-intro">
       <span class="label">Reisetagebuch</span>
       <h2>${esc(diary.title || "Weltreise auf FindPenguins")}</h2>
-      <p>Fotos und Berichte von Bord, geschrieben in FindPenguins. Neue Einträge erscheinen hier von selbst.</p>
-      <div class="links" style="margin-top:8px"><a class="chip" href="${esc(diary.url)}" target="_blank" rel="noopener">In FindPenguins öffnen</a></div>
+      <p>${list.length ? `${list.length} Einträge von Bord, geschrieben in FindPenguins, die neuesten zuerst. Neue Einträge erscheinen hier von selbst, meist innerhalb einer halben Stunde.` : "Fotos und Berichte von Bord, geschrieben in FindPenguins."}</p>
+      ${diary.url ? `<div class="links" style="margin-top:8px"><a class="chip" href="${esc(diary.url)}" target="_blank" rel="noopener">In FindPenguins öffnen</a></div>` : ""}
     </div>
-    ${diary.embed ? `<div class="diary-frame"><iframe src="${esc(diary.embed)}" title="Reisetagebuch auf FindPenguins" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
-    <p class="credit">Zeigt das Fenster einen Fehler, ist der Trip in FindPenguins noch privat – eingebettet werden nur öffentliche Trips. Der Link „In FindPenguins öffnen“ funktioniert in jedem Fall.</p>` : ""}`;
+    ${list.length ? `<div class="fp-list">${html}</div>` : diary.embed ? `<div class="diary-frame"><iframe src="${esc(diary.embed)}" title="Reisetagebuch auf FindPenguins" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe></div>` : ""}`;
   sheetBody.dataset.i = "diary";
 }
-function openDiary(){
-  if(!diary.url) return;
+function openDiary(focusId){
+  if(!diary.url && !diaryEntries.length) return;
   activeIdx = -1; sheetMode = "diary";
   renderList(); markLogDays(-1); halo.setStyle({opacity:0}); applyMapTheme();
   renderDiarySheet();
   showSheet();
   history.replaceState(null, "", "#tagebuch");
+  const card = typeof focusId === "string" ? el("fp-" + focusId) : null;
+  if(card) setTimeout(() => card.scrollIntoView({block:"start", behavior:"smooth"}), 350);
 }
 /* Ohne Einbettung führt der Knopf direkt zu FindPenguins (privater Trip, ein Klick) */
 el("diaryBtn").addEventListener("click", () => {
-  if(diary.embed) openDiary();
+  if(diary.embed || diaryEntries.length) openDiary();
   else window.open(diary.url, "_blank", "noopener");
 });
 
@@ -4022,7 +4110,10 @@ function refreshView(){
   renderStats(); markToday(); renderNow();
   if(sheet.classList.contains("is-open") && sheetMode === "ship") renderShipSheet();
   else if(sheet.classList.contains("is-open") && sheetMode === "diary") { /* Einbettung nicht neu laden */ }
-  else if(sheet.classList.contains("is-open") && activeIdx >= 0) renderSheet(activeIdx);
+  else if(sheet.classList.contains("is-open") && activeIdx >= 0){
+    /* Sind Tagebuch-Einträge eingebettet, bleibt das Blatt stehen – sonst würden sie beim Lesen neu geladen */
+    if(!sheetBody.querySelector(".fp-card")) renderSheet(activeIdx);
+  }
   else renderList();
 }
 function openFromHash(){
@@ -4032,12 +4123,12 @@ function openFromHash(){
   else if(location.hash === "#fotobuch") openBook();
   else if(location.hash === "#unterwegs") loadHighlights().then(openHighlights);
   else if(location.hash === "#besucher"){ el("visitDlg").showModal(); renderVisitorsDialog(); }
-  else if(location.hash === "#tagebuch") loadDiaryConfig().then(() => { if(diary.embed) openDiary(); else if(diary.url) location.replace(diary.url); });
+  else if(location.hash === "#tagebuch") Promise.all([loadDiaryConfig(), loadDiaryEntries()]).then(() => { if(diary.embed || diaryEntries.length) openDiary(); else if(diary.url) location.replace(diary.url); });
 }
 applyMapTheme();
 if(/^#ais=/.test(location.hash)) history.replaceState(null, "", location.pathname);   /* alte Einladungslinks */
 renderList(); markToday(); renderNow(); renderWarnBox();
-Promise.all([loadFilePosition(), loadSharedExcursions(), loadSyncConfig(), loadDiaryConfig(), loadImages(), loadRates(), loadHighlights()]).then(async () => {
+Promise.all([loadFilePosition(), loadSharedExcursions(), loadSyncConfig(), loadDiaryConfig(), loadImages(), loadRates(), loadHighlights(), loadDiaryEntries()]).then(async () => {
   refreshView(); refreshWarnings(); pushResume();
   loadGpsPos().then(() => { refreshView(); renderGpsBox(); shareGps(); });
   if(sync.url){ recordVisit(); await pullShared(); await pushAllShared(); refreshShared(); }
@@ -4048,9 +4139,17 @@ addEventListener("hashchange", openFromHash);
 setInterval(() => { renderNow(); if(sheet.classList.contains("is-open") && sheetMode === "ship") renderShipSheet(); }, 20000);
 setInterval(() => { Promise.all([loadFilePosition(), loadGpsPos()]).then(refreshView); }, 5 * 60000);
 setInterval(() => { if(!document.hidden) shareGps(); }, 60000);
+/* Neue Tagebuch-Einträge: Liste auffrischen; ein offenes Blatt nur dann neu zeichnen, wenn sich etwas geändert hat */
+async function refreshDiary(){
+  if(!await loadDiaryEntries()) return;
+  if(sheet.classList.contains("is-open") && sheetMode === "diary") renderDiarySheet();
+  else if(sheet.classList.contains("is-open") && sheetMode === "port" && activeIdx >= 0) renderDiaryHint(activeIdx);
+  else renderList();
+}
+setInterval(() => { if(!document.hidden) refreshDiary(); }, 10 * 60000);
 setInterval(refreshWarnings, 30 * 60000);
 setInterval(renderList, 10 * 60000);
-document.addEventListener("visibilitychange", () => { if(!document.hidden){ shareGps(); Promise.all([loadFilePosition(), loadGpsPos()]).then(refreshView); refreshWarnings(); if(sync.url){ recordVisit(); pullShared().then(ch => { if(ch) refreshShared(); }); } } });
+document.addEventListener("visibilitychange", () => { if(!document.hidden){ refreshDiary(); shareGps(); Promise.all([loadFilePosition(), loadGpsPos()]).then(refreshView); refreshWarnings(); if(sync.url){ recordVisit(); pullShared().then(ch => { if(ch) refreshShared(); }); } } });
 /* ---------- Neue Fassung der Seite ----------
    Als App am Startbildschirm (iOS) bleibt die Seite tagelang im Speicher und hat keinen Neu-laden-Knopf.
    Deshalb: Knopf „App neu laden“ (holt die Seite frisch vom Server, Einträge im Browser bleiben) und eine
