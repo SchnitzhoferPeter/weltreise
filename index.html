@@ -446,6 +446,18 @@ dialog.panel .note code{font-size:14px}
 .vland u{display:block;height:100%;background:var(--live);border-radius:0 4px 4px 0;text-decoration:none}
 .vland b{text-align:right;font-weight:600}
 .chip.is-new{border-color:var(--live);color:var(--live);font-weight:700}
+/* ---------- Logbuch ---------- */
+dialog.panel.wide{max-width:760px}
+.lb-day{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.lb-day .d b{display:block;font-size:15px;color:var(--brass)}
+.lb-day .d span{display:block;font-size:14px;color:var(--ink-2)}
+.lb-day .t{font-weight:600;font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lb-day .t svg{color:var(--brass);width:22px;height:22px}
+.lb-vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px 14px;margin-top:6px}
+.lb-vals div span{display:block;font-size:13px;color:var(--ink-2)}
+.lb-vals div b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.lb-note{font-size:13px;color:var(--ink-2);margin-top:4px}
+@media (max-width:560px){ .lb-day{grid-template-columns:1fr} .lb-day .d{display:flex;gap:10px;align-items:baseline} }
 /* ---------- Unterwegs zu sehen ---------- */
 .tile.is-live{border-color:var(--live);background:var(--live-soft)}
 .tile.is-live svg,.tile.is-live span{color:var(--live)}
@@ -690,6 +702,7 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
     <button class="btn" id="icsBtn" title="Alle Häfen als Kalenderdatei herunterladen">Kalender</button>
     <button class="btn" id="hlBtn" title="Sehenswertes entlang der Strecke und Benachrichtigungen">Unterwegs</button>
     <button class="btn" id="statsBtn">Reise in Zahlen</button>
+    <button class="btn" id="logBtn" title="Wie es wirklich war: Position, Wetter und Seegang jeder Stunde">Logbuch</button>
     <button class="btn" id="tzBtn">Zeitumstellungen</button>
     <button class="btn" id="visaBtn">Visa Status</button>
     <button class="btn" id="visitBtn">Besucher</button>
@@ -814,6 +827,11 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
 <dialog class="panel" id="hlDlg">
   <h2>Unterwegs zu sehen <button data-close aria-label="Schließen"><svg class="ic" style="width:20px;height:20px"><use href="#i-close"/></svg></button></h2>
   <div class="inner" id="hlBody"></div>
+</dialog>
+
+<dialog class="panel wide" id="logDlg">
+  <h2>Logbuch <button data-close aria-label="Schließen"><svg class="ic" style="width:20px;height:20px"><use href="#i-close"/></svg></button></h2>
+  <div class="inner" id="logBody"></div>
 </dialog>
 
 <dialog class="panel" id="tzDlg">
@@ -3113,6 +3131,122 @@ function computeStats(now){
     equator, longest, stay, north, south, notes:noteCount, excursions:sharedExc.length + localExc.filter(e => !e.deleted).length
   };
 }
+/* =======================================================================
+   14b · Logbuch: wie es wirklich war
+   Der Positions-Job hält je Stunde Position, Fahrt, Wetter und Seegang fest (scripts/log-voyage.mjs) und legt
+   logbuch.json auf den Branch position-data. Hier wird daraus je Reisetag eine Zeile und die Gesamtbilanz;
+   alle Stundenwerte lassen sich als CSV sichern.
+   ===================================================================== */
+let logbook = null;
+async function loadLogbook(){
+  try{
+    const d = await fetchJson(POS_REMOTE + "logbuch.json?_=" + Math.floor(Date.now() / 300000));
+    if(d && Array.isArray(d.slots)) logbook = d;
+  }catch(e){}
+  return logbook;
+}
+const beaufort = kn => kn < 1 ? 0 : kn < 4 ? 1 : kn < 7 ? 2 : kn < 11 ? 3 : kn < 17 ? 4 : kn < 22 ? 5 : kn < 28 ? 6 : kn < 34 ? 7 : kn < 41 ? 8 : kn < 48 ? 9 : kn < 56 ? 10 : kn < 64 ? 11 : 12;
+const Q_LABEL = {ais:"AIS", "ais~":"AIS, gemittelt", hafen:"im Hafen", plan:"Fahrplan-Schätzung"};
+function logDays(){
+  const days = new Map();
+  let prev = null;
+  logbook.slots.forEach(sl => {
+    const t = sl.h * 3600000, d = bordDay(t);
+    if(d < 1) return;
+    if(!days.has(d)) days.set(d, {d, n:0, nm:0, sog:[], real:0, temp:[], wind:[], gust:[], wave:[], sst:[], press:[], rain:0, codes:{}, wx:0});
+    const x = days.get(d);
+    x.n++;
+    if(sl.q !== "plan") x.real++;
+    /* Strecke: von Stunde zu Stunde; Sprünge zwischen Schätzung und echter Meldung zählen nicht */
+    if(prev && sl.h - prev.h === 1){ const nm = distNm(prev.p[0], prev.p[1], sl.p[0], sl.p[1]); if(nm <= 30) x.nm += nm; }
+    if(sl.q !== "hafen" && isFinite(sl.v && sl.v[0]) && sl.v[0] > 1) x.sog.push(sl.v[0]);
+    if(sl.w){
+      x.wx++;
+      const [te, , code, wi, gu, , pr, , rain] = sl.w;
+      if(te !== null) x.temp.push(te);
+      if(wi !== null) x.wind.push(wi);
+      if(gu !== null) x.gust.push(gu);
+      if(pr !== null) x.press.push(pr);
+      if(rain) x.rain += rain;
+      const hr = hourIn(t, shipOffsetAt(t));
+      if(code !== null && hr >= 8 && hr < 20) x.codes[code] = (x.codes[code] || 0) + 1;
+    }
+    if(sl.s){ if(sl.s[0] !== null) x.wave.push(sl.s[0]); if(sl.s[4] !== null) x.sst.push(sl.s[4]); }
+    prev = sl;
+  });
+  return [...days.values()];
+}
+const lbMax = a => a.length ? Math.max(...a) : null, lbMin = a => a.length ? Math.min(...a) : null, lbAvg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+function renderLogbook(){
+  const body = el("logBody");
+  if(!logbook || !logbook.slots.length){
+    body.innerHTML = `<p>Das Logbuch wird gerade aufgebaut. Der Positions-Job hält ab jetzt jede Stunde fest, wo das Schiff war und wie Wetter und See dort waren; die Tage seit der Abfahrt trägt er nach. In etwa einer halben Stunde steht hier die erste Fassung.</p>`;
+    return;
+  }
+  const days = logDays(), all = logbook.slots;
+  const nm = days.reduce((x, d) => x + d.nm, 0), real = all.filter(sl => sl.q !== "plan").length;
+  const winds = all.filter(sl => sl.w && sl.w[3] !== null), waves = all.filter(sl => sl.s && sl.s[0] !== null), temps = all.filter(sl => sl.w && sl.w[0] !== null), ssts = all.filter(sl => sl.s && sl.s[4] !== null);
+  const top = (list, f) => list.length ? list.reduce((a, b) => f(b) > f(a) ? b : a) : null;
+  const when = sl => sl ? `Tag ${bordDay(sl.h * 3600000)}` : "";
+  const wMax = top(winds, sl => sl.w[3]), hMax = top(waves, sl => sl.s[0]), tMax = top(temps, sl => sl.w[0]), tMin = top(temps, sl => -sl.w[0]), sMax = top(ssts, sl => sl.s[4]);
+  const sea = all.filter(sl => sl.q !== "hafen" && sl.v && sl.v[0] > 1).map(sl => sl.v[0]);
+  const tiles = [
+    [Math.round(nm).toLocaleString("de-DE") + " sm", "gefahren laut Logbuch"],
+    [sea.length ? num(lbAvg(sea), 1) + " kn" : "—", "mittlere Fahrt auf See"],
+    [wMax ? `${Math.round(wMax.w[3])} kn` : "—", wMax ? `stärkster Wind · ${beaufort(wMax.w[3])} Bft · ${when(wMax)}` : "stärkster Wind"],
+    [hMax ? num(hMax.s[0], 1) + " m" : "—", hMax ? `höchste Welle · ${when(hMax)}` : "höchste Welle"],
+    [tMax ? `${Math.round(tMin.w[0])} bis ${Math.round(tMax.w[0])} °C` : "—", tMax ? `Luft · kältester ${when(tMin)}, wärmster ${when(tMax)}` : "Lufttemperatur"],
+    [sMax ? Math.round(sMax.s[4]) + " °C" : "—", sMax ? `wärmstes Wasser · ${when(sMax)}` : "wärmstes Wasser"]
+  ];
+  const open = all.filter(sl => !sl.w).length;
+  const rows = days.slice().reverse().map(x => {
+    const idx = dayOwner[x.d], c = idx >= 0 ? CALLS[idx] : null;
+    const code = Object.entries(x.codes).sort((a, b) => b[1] - a[1])[0];
+    const [wtxt, wic] = code ? wmo(+code[0]) : ["", "cloud"];
+    const v = [];
+    v.push(["Strecke", x.nm >= 1 ? Math.round(x.nm).toLocaleString("de-DE") + " sm" : "—"]);
+    v.push(["Fahrt Ø · max", x.sog.length ? `${num(lbAvg(x.sog), 1)} · ${num(lbMax(x.sog), 1)} kn` : "—"]);
+    v.push(["Luft", x.temp.length ? `${Math.round(lbMin(x.temp))} bis ${Math.round(lbMax(x.temp))} °C` : "—"]);
+    v.push(["Wind max", x.wind.length ? `${Math.round(lbMax(x.wind))} kn · ${beaufort(lbMax(x.wind))} Bft` : "—"]);
+    v.push(["Böen max", x.gust.length ? `${Math.round(lbMax(x.gust))} kn` : "—"]);
+    v.push(["Welle Ø · max", x.wave.length ? `${num(lbAvg(x.wave), 1)} · ${num(lbMax(x.wave), 1)} m` : "—"]);
+    v.push(["Wasser", x.sst.length ? `${Math.round(lbAvg(x.sst))} °C` : "—"]);
+    v.push(["Luftdruck", x.press.length ? `${Math.round(lbAvg(x.press))} hPa` : "—"]);
+    if(x.rain >= 0.1) v.push(["Regen", `${num(x.rain, 1)} mm`]);
+    return `<div class="lb-day">
+      <div class="d"><b>Tag ${x.d}</b><span>${fmtDM(x.d)}</span></div>
+      <div><div class="t">${x.wx ? icon(wic) : ""}${c ? (c.transit ? "Durchfahrt " : "") + esc(short(c.n)) : "Seetag"}${wtxt ? `<span style="font-weight:400;font-size:15px;color:var(--ink-2)">${esc(wtxt)}</span>` : ""}</div>
+        <div class="lb-vals">${v.map(([l, val]) => `<div><span>${l}</span><b>${val}</b></div>`).join("")}</div>
+        <div class="lb-note">${x.real === x.n ? "Position aus echten Meldungen" : x.real ? `Position: ${x.real} von ${x.n} Stunden aus echten Meldungen, sonst Fahrplan-Schätzung` : "Position aus dem Fahrplan geschätzt"}${x.wx < x.n ? ` · Wetter für ${x.n - x.wx} Std. noch offen` : ""}</div></div>
+    </div>`;
+  }).join("");
+  body.innerHTML = `
+    <p>Wie es wirklich war: Für jede Stunde seit der Abfahrt sind Position, Fahrt, Wetter und Seegang festgehalten – bisher ${all.length.toLocaleString("de-DE")} Stunden an ${days.length} Reisetagen. ${Math.round(100 * real / all.length)} % der Positionen stammen aus echten Meldungen (AIS, Hafen), der Rest ist aus dem Fahrplan geschätzt.</p>
+    <div class="statgrid">${tiles.map(([b, sp]) => `<div><b style="font-size:24px">${b}</b><span>${sp}</span></div>`).join("")}</div>
+    <div class="foot" style="margin:0 0 6px"><button class="btn" id="logCsv" type="button">Alle Stundenwerte als CSV sichern</button></div>
+    ${rows}
+    <p class="note">Wetter und Seegang sind Modellwerte von Open-Meteo für den Ort und die Stunde, keine Messung an Bord. Die Strecke ist aus den Stundenpositionen gerechnet.${open ? ` Für ${open} Stunden wird das Wetter noch nachgetragen.` : ""}${logbook.error ? ` Letzter Abruf fehlgeschlagen: ${esc(logbook.error)}` : ""}</p>`;
+  el("logCsv").addEventListener("click", () => {
+    const head = ["Zeit UTC","Reisetag","Bordzeit","Breite","Laenge","Fahrt kn","Kurs","Position aus","Temperatur C","Gefuehlt C","Wettercode","Wetter","Wind kn","Boeen kn","Windrichtung","Luftdruck hPa","Bewoelkung %","Niederschlag mm","Welle m","Periode s","Wellenrichtung","Duenung m","Wasser C"];
+    const de = v => v === null || v === undefined ? "" : String(v).replace(".", ",");
+    const lines = all.map(sl => {
+      const t = sl.h * 3600000, off = shipOffsetAt(t), w = sl.w || [], se = sl.s || [];
+      return [new Date(t).toISOString().slice(0, 16).replace("T", " "), bordDay(t), stampIn(t, off), de(sl.p[0]), de(sl.p[1]), de(sl.v[0]), de(sl.v[1]), Q_LABEL[sl.q] || sl.q,
+        de(w[0]), de(w[1]), de(w[2]), w[2] === null || w[2] === undefined ? "" : wmo(w[2])[0], de(w[3]), de(w[4]), de(w[5]), de(w[6]), de(w[7]), de(w[8]), de(se[0]), de(se[1]), de(se[2]), de(se[3]), de(se[4])]
+        .map(v => `"${String(v).replace(/"/g, '""')}"`).join(";");
+    });
+    const blob = new Blob(["﻿" + head.join(";") + "\r\n" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "weltreise-logbuch.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+}
+async function openLogbook(){
+  renderLogbook();
+  if(!el("logDlg").open) el("logDlg").showModal();
+  await loadLogbook(); renderLogbook();
+}
+
 function renderStatsDialog(){
   const s = computeStats(Date.now());
   const n = v => Math.round(v).toLocaleString("de-DE");
@@ -4153,6 +4287,7 @@ el("icsBtn").addEventListener("click", () => {
 document.querySelectorAll("dialog.panel [data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
 document.querySelectorAll("dialog.panel").forEach(d => d.addEventListener("click", e => { if(e.target === d) d.close(); }));
 el("statsBtn").addEventListener("click", () => { renderStatsDialog(); el("statsDlg").showModal(); });
+el("logBtn").addEventListener("click", openLogbook);
 el("tzBtn").addEventListener("click", () => { renderTzDialog(); el("tzDlg").showModal(); });
 el("hlBtn").addEventListener("click", openHighlights);
 el("visaBtn").addEventListener("click", () => { renderVisaDialog(); el("visaDlg").showModal(); });
@@ -4228,6 +4363,7 @@ function openFromHash(){
   const m = /^#hafen-(\d+)$/.exec(location.hash);
   if(m) select(+m[1], true);
   else if(location.hash === "#schiff") openShip();
+  else if(location.hash === "#logbuch") openLogbook();
   else if(/^#seetag-\d+$/.test(location.hash)) loadDiaryEntries().then(() => openSea(+location.hash.slice(8)));
   else if(location.hash === "#fotobuch") openBook();
   else if(location.hash === "#unterwegs") loadHighlights().then(openHighlights);

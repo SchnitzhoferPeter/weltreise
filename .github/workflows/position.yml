@@ -54,7 +54,7 @@ jobs:
             (cd pub && git checkout --orphan position-data && git rm -rfq . && git clean -fdq)
           fi
           mkdir -p out
-          for f in position.json unterwegs-state.json tagebuch.json; do
+          for f in position.json unterwegs-state.json tagebuch.json logbuch.json spur.json; do
             if [ -s "pub/$f" ]; then cp "pub/$f" "out/$f"; fi
           done
 
@@ -81,6 +81,8 @@ jobs:
             [ -f out/position.json ] && cp out/position.json pub/position.json
             [ -f out/unterwegs-state.json ] && cp out/unterwegs-state.json pub/unterwegs-state.json
             [ -f out/tagebuch.json ] && cp out/tagebuch.json pub/tagebuch.json
+            [ -f out/logbuch.json ] && cp out/logbuch.json pub/logbuch.json
+            [ -f out/spur.json ] && cp out/spur.json pub/spur.json
             local CHANGED AGE
             CHANGED="$(node scripts/fetch-position.mjs --changed pub 2>/dev/null || echo yes)"
             AGE=$(( SECONDS - LAST_PUSH ))
@@ -101,6 +103,8 @@ jobs:
             echo "::group::Abfrage $N · $(date -u +%H:%M:%SZ)"
             node scripts/fetch-position.mjs || echo "::warning::Abfrage $N fehlgeschlagen"
             node scripts/notify-highlights.mjs || echo "::warning::Wegmarken-Meldung fehlgeschlagen"
+            # Logbuch: Position, Wetter und Seegang je Stunde festhalten, fehlende Stunden nachtragen
+            node scripts/log-voyage.mjs || echo "::warning::Logbuch nicht fortgeschrieben"
             # Liste der Tagebuch-Einträge von FindPenguins: beim ersten Durchgang und dann jede halbe Stunde
             if [ $(( N % 6 )) -eq 1 ]; then node scripts/fetch-diary.mjs || echo "::warning::Tagebuch nicht lesbar"; fi
             [ -f out/status.json ] && publish

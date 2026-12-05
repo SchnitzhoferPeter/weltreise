@@ -198,6 +198,27 @@ Punkt aus dem Weg heraus, `f` ist der Anteil der Kanaldurchfahrt, `achse`/`wert`
 Koordinaten, Reihenfolge und Seiten sind aus Seekarten-Wissen zusammengestellt und an der ersten AIS-Meldung geprüft
 (Cabo de Palos: geplant 04:21 UTC, tatsächlich 04:18 UTC); die tatsächliche Route legt die Schiffsführung fest.
 
+## Logbuch: wie es wirklich war
+
+Der Knopf **Logbuch** (`index.html#logbuch`) zeigt für jeden Reisetag, was tatsächlich war: gefahrene Strecke, Fahrt,
+Luft- und Wassertemperatur, Wind, Böen, Wellen, Luftdruck und Regen, dazu die Gesamtbilanz der Reise. „Alle Stundenwerte
+als CSV sichern“ liefert die Rohdaten für Excel.
+
+Der Positions-Job schreibt dafür bei jedem Durchgang fort (`scripts/log-voyage.mjs`, Branch `position-data`):
+
+- `spur.json` – alle AIS-Meldungen der Reise, höchstens eine je 10 Minuten: die tatsächlich gefahrene Spur.
+- `logbuch.json` – je Stunde Position, Fahrt, Kurs, Herkunft der Position, Wetter und Seegang.
+
+Die Position einer Stunde kommt aus der nächsten AIS-Meldung (±40 Min.), sonst gemittelt zwischen zwei Meldungen
+(Lücke bis 3 Std.), im Hafen vom Liegeplatz, sonst aus der Fahrplan-Schätzung entlang des Seewegs; die Herkunft steht
+bei jedem Wert. Wetter und Seegang liefert Open-Meteo für genau diesen Ort und diese Stunde – Modellwerte, keine
+Messung an Bord. Fehlt eine Stunde oder ihr Wetter, wird sie nachgetragen (drei Tage je Durchgang, nach einem Fehler
+eine halbe Stunde Pause).
+
+**Rekonstruktion der ersten Reisetage.** Das Logbuch startete am 5. Dez. 2026. `data/logbuch-spur.json` enthält die 131
+AIS-Meldungen seit der Abfahrt, zurückgewonnen aus dem Verlauf des Branchs `position-data`. Daraus und aus dem Fahrplan
+entstehen die Stunden seit dem 24. Nov.; ihr Wetter lädt der Job beim ersten Lauf nach.
+
 ## Reisetagebuch (FindPenguins)
 
 Erlebtes wird nicht in der App notiert, sondern in FindPenguins gepostet – und erscheint von dort in der App:
