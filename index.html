@@ -286,6 +286,8 @@ svg.ic{width:22px;height:22px;flex:0 0 auto;stroke:currentColor;fill:none;stroke
 .fact b{font-weight:600;font-size:17px;line-height:1.3;font-variant-numeric:tabular-nums}
 .fact b i{font-style:normal;color:var(--ink-2);font-size:14px}
 .body{padding:18px 22px 10px}
+.body.diary-top{padding-bottom:0}
+.body.diary-top .hint{margin-top:0}
 .body p{margin:0 0 16px;font-size:17px;color:var(--ink)}
 .body h3{margin:22px 0 10px;font-family:'Newsreader',Georgia,serif;font-size:24px;font-weight:700;line-height:1.15;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px}
 .body h3 .more{font-family:'Source Sans 3',system-ui,sans-serif;font-size:15px;font-weight:600;color:var(--brass);white-space:nowrap}
@@ -3486,6 +3488,8 @@ function renderSheet(i){
       <button data-go="${i - 1}" ${prev ? "" : "disabled"}>${icon("left")}<span><small>Vorige Station</small><b>${prev ? short(prev.n) : "—"}</b></span></button>
       <button data-go="${i + 1}" ${next ? "" : "disabled"}><span><small>Nächste Station</small><b>${next ? short(next.n) : "—"}</b></span>${icon("right")}</button>
     </nav>`;
+  /* Schon besuchte Häfen (oder der heutige): das Erlebte zuerst, die Details zum Hafen darunter */
+  const diaryTop = !c.transit && Date.now() >= (c.arrUtc || c.depUtc) && diaryFor(i).length > 0;
   sheetBody.innerHTML = `
     ${pager}
     <figure class="hero" id="hero">
@@ -3496,6 +3500,7 @@ function renderSheet(i){
         <div class="country">${c.n.includes(" | ") ? c.n.split(" | ")[1] + " · " : ""}${c.c}</div>
       </figcaption>
     </figure>
+    ${diaryTop ? `<div class="body diary-top"><div class="hint" id="diaryHint" hidden></div></div>` : ""}
     <div class="facts">
       <div class="fact"><span>Datum</span><b>${dateLine}</b></div>
       <div class="fact"><span>${stayLabel}</span><b class="num">${timeLine}</b></div>
@@ -3541,7 +3546,7 @@ function renderSheet(i){
       <ul class="plain">${c.h.map(x => `<li>${x}</li>`).join("")}</ul>
       ${c.note ? `<p class="hint">${c.note}</p>` : ""}
 
-      <div class="hint" id="diaryHint" style="margin-top:22px" hidden></div>
+      ${diaryTop ? "" : `<div class="hint" id="diaryHint" style="margin-top:22px" hidden></div>`}
       <div id="guideBox"></div>
       <div class="links">
         <a class="chip" href="https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}" target="_blank" rel="noopener">Google Maps</a>
