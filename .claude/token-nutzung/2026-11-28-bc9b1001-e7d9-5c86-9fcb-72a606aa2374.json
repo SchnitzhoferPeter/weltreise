@@ -2,15 +2,15 @@
   "format": 1,
   "sitzung": "bc9b1001-e7d9-5c86-9fcb-72a606aa2374",
   "von": "2026-11-28T06:58:29.271Z",
-  "bis": "2026-12-05T07:40:05.152Z",
-  "commits": 9,
+  "bis": "2026-12-05T07:47:23.879Z",
+  "commits": 10,
   "modelle": {
     "claude-fable-5-2": {
-      "anfragen": 134,
-      "eingabe": 278,
-      "cache_schreiben": 2025612,
-      "cache_lesen": 53055401,
-      "ausgabe": 274194
+      "anfragen": 146,
+      "eingabe": 306,
+      "cache_schreiben": 2037803,
+      "cache_lesen": 60341814,
+      "ausgabe": 281675
     },
     "claude-haiku-5-5": {
       "anfragen": 2,
@@ -21,11 +21,11 @@
     }
   },
   "summe": {
-    "anfragen": 136,
-    "eingabe": 282,
-    "cache_schreiben": 2034509,
-    "cache_lesen": 53060296,
-    "ausgabe": 275352,
-    "gesamt": 55370439
+    "anfragen": 148,
+    "eingabe": 310,
+    "cache_schreiben": 2046700,
+    "cache_lesen": 60346709,
+    "ausgabe": 282833,
+    "gesamt": 62676552
   }
 }
