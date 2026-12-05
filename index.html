@@ -457,6 +457,9 @@ dialog.panel.wide{max-width:760px}
 .lb-vals div span{display:block;font-size:13px;color:var(--ink-2)}
 .lb-vals div b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 .lb-note{font-size:13px;color:var(--ink-2);margin-top:4px}
+.lb-warn{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding:8px 10px;border-radius:var(--r);background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);font-size:14px;line-height:1.4}
+.lb-warn svg{color:var(--warn);width:18px;height:18px;flex:0 0 auto;margin-top:1px}
+.lb-warn b{color:var(--warn)}
 @media (max-width:560px){ .lb-day{grid-template-columns:1fr} .lb-day .d{display:flex;gap:10px;align-items:baseline} }
 /* ---------- Unterwegs zu sehen ---------- */
 .tile.is-live{border-color:var(--live);background:var(--live-soft)}
@@ -3147,13 +3150,39 @@ async function loadLogbook(){
 }
 const beaufort = kn => kn < 1 ? 0 : kn < 4 ? 1 : kn < 7 ? 2 : kn < 11 ? 3 : kn < 17 ? 4 : kn < 22 ? 5 : kn < 28 ? 6 : kn < 34 ? 7 : kn < 41 ? 8 : kn < 48 ? 9 : kn < 56 ? 10 : kn < 64 ? 11 : 12;
 const Q_LABEL = {ais:"AIS", "ais~":"AIS, gemittelt", hafen:"im Hafen", plan:"Fahrplan-Schätzung"};
+/* Warnlage einer Stunde nach denselben Schwellen wie die Wetterwarnungen der Bordkarte – hier aber für das,
+   was tatsächlich eingetreten ist. Liefert Kennungen: sturm, boeen, gewitter, starkregen, see4, see25, hitze. */
+function logWarnOf(sl){
+  const out = [], w = sl.w, se = sl.s;
+  if(w){
+    if(w[4] !== null && w[4] >= 48) out.push("sturm"); else if(w[4] !== null && w[4] >= 34) out.push("boeen");
+    if([95, 96, 99].includes(w[2])) out.push("gewitter"); else if([65, 82].includes(w[2])) out.push("starkregen");
+    if(w[0] !== null && w[0] >= 35) out.push("hitze");
+  }
+  if(se && se[0] !== null){ if(se[0] >= 4) out.push("see4"); else if(se[0] >= 2.5) out.push("see25"); }
+  return out;
+}
+const hoursText = n => n === 1 ? "1 Std." : n + " Std.";
+/* Warnungen eines Tages in Worten, die schwerere Stufe ersetzt die leichtere */
+function logWarnText(x){
+  const k = x.warn, out = [];
+  if(k.sturm) out.push(`Sturmböen bis ${Math.round(lbMax(x.gust))} kn (${hoursText(k.sturm + (k.boeen || 0))} mit 34 kn und mehr)`);
+  else if(k.boeen) out.push(`Stürmische Böen bis ${Math.round(lbMax(x.gust))} kn (${hoursText(k.boeen)})`);
+  if(k.gewitter) out.push(`Gewitter (${hoursText(k.gewitter)})`);
+  if(k.starkregen) out.push(`Starkregen (${hoursText(k.starkregen)})`);
+  if(k.see4) out.push(`Hoher Seegang: Wellen bis ${num(lbMax(x.wave), 1)} m (${hoursText(k.see4 + (k.see25 || 0))} über 2,5 m)`);
+  else if(k.see25) out.push(`Kräftiger Seegang: Wellen bis ${num(lbMax(x.wave), 1)} m (${hoursText(k.see25)})`);
+  if(k.hitze) out.push(`Hitze bis ${Math.round(lbMax(x.temp))} °C`);
+  return out;
+}
+const WARN_WORD = {sturm:"Sturmböen", boeen:"stürmische Böen", gewitter:"Gewitter", starkregen:"Starkregen", see4:"hoher Seegang", see25:"kräftiger Seegang", hitze:"Hitze"};
 function logDays(){
   const days = new Map();
   let prev = null;
   logbook.slots.forEach(sl => {
     const t = sl.h * 3600000, d = bordDay(t);
     if(d < 1) return;
-    if(!days.has(d)) days.set(d, {d, n:0, nm:0, sog:[], real:0, temp:[], wind:[], gust:[], wave:[], sst:[], press:[], rain:0, codes:{}, wx:0});
+    if(!days.has(d)) days.set(d, {d, n:0, nm:0, sog:[], real:0, temp:[], wind:[], gust:[], wave:[], sst:[], press:[], rain:0, codes:{}, wx:0, warn:{}});
     const x = days.get(d);
     x.n++;
     if(sl.q !== "plan") x.real++;
@@ -3172,6 +3201,7 @@ function logDays(){
       if(code !== null && hr >= 8 && hr < 20) x.codes[code] = (x.codes[code] || 0) + 1;
     }
     if(sl.s){ if(sl.s[0] !== null) x.wave.push(sl.s[0]); if(sl.s[4] !== null) x.sst.push(sl.s[4]); }
+    logWarnOf(sl).forEach(k => { x.warn[k] = (x.warn[k] || 0) + 1; });
     prev = sl;
   });
   return [...days.values()];
@@ -3198,6 +3228,8 @@ function renderLogbook(){
     [tMax ? `${Math.round(tMin.w[0])} bis ${Math.round(tMax.w[0])} °C` : "—", tMax ? `Luft · kältester ${when(tMin)}, wärmster ${when(tMax)}` : "Lufttemperatur"],
     [sMax ? Math.round(sMax.s[4]) + " °C" : "—", sMax ? `wärmstes Wasser · ${when(sMax)}` : "wärmstes Wasser"]
   ];
+  const warnDays = days.filter(x => Object.keys(x.warn).length);
+  tiles.push([String(warnDays.length), warnDays.length === 1 ? `Tag mit Wetterwarnung · Tag ${warnDays[0].d}` : warnDays.length ? `Tage mit Wetterwarnung · zuletzt Tag ${warnDays[warnDays.length - 1].d}` : "Tage mit Wetterwarnung"]);
   const open = all.filter(sl => !sl.w).length;
   const rows = days.slice().reverse().map(x => {
     const idx = dayOwner[x.d], c = idx >= 0 ? CALLS[idx] : null;
@@ -3217,6 +3249,7 @@ function renderLogbook(){
       <div class="d"><b>Tag ${x.d}</b><span>${fmtDM(x.d)}</span></div>
       <div><div class="t">${x.wx ? icon(wic) : ""}${c ? (c.transit ? "Durchfahrt " : "") + esc(short(c.n)) : "Seetag"}${wtxt ? `<span style="font-weight:400;font-size:15px;color:var(--ink-2)">${esc(wtxt)}</span>` : ""}</div>
         <div class="lb-vals">${v.map(([l, val]) => `<div><span>${l}</span><b>${val}</b></div>`).join("")}</div>
+        ${(() => { const wt = logWarnText(x); return wt.length ? `<div class="lb-warn">${icon("warn")}<div><b>Wetterwarnung:</b> ${wt.map(esc).join(" · ")}</div></div>` : ""; })()}
         <div class="lb-note">${x.real === x.n ? "Position aus echten Meldungen" : x.real ? `Position: ${x.real} von ${x.n} Stunden aus echten Meldungen, sonst Fahrplan-Schätzung` : "Position aus dem Fahrplan geschätzt"}${x.wx < x.n ? ` · Wetter für ${x.n - x.wx} Std. noch offen` : ""}</div></div>
     </div>`;
   }).join("");
@@ -3225,14 +3258,14 @@ function renderLogbook(){
     <div class="statgrid">${tiles.map(([b, sp]) => `<div><b style="font-size:24px">${b}</b><span>${sp}</span></div>`).join("")}</div>
     <div class="foot" style="margin:0 0 6px"><button class="btn" id="logCsv" type="button">Alle Stundenwerte als CSV sichern</button></div>
     ${rows}
-    <p class="note">Wetter und Seegang sind Modellwerte von Open-Meteo für den Ort und die Stunde, keine Messung an Bord. Die Strecke ist aus den Stundenpositionen gerechnet.${open ? ` Für ${open} Stunden wird das Wetter noch nachgetragen.` : ""}${logbook.error ? ` Letzter Abruf fehlgeschlagen: ${esc(logbook.error)}` : ""}</p>`;
+    <p class="note">Wetter und Seegang sind Modellwerte von Open-Meteo für den Ort und die Stunde, keine Messung an Bord. Die Strecke ist aus den Stundenpositionen gerechnet. Wetterwarnungen stehen dort, wo die Werte die Schwellen der Bordkarte tatsächlich erreicht haben: Böen ab 34 kn, Wellen ab 2,5 m, Gewitter, Starkregen, Hitze ab 35 °C.${open ? ` Für ${open} Stunden wird das Wetter noch nachgetragen.` : ""}${logbook.error ? ` Letzter Abruf fehlgeschlagen: ${esc(logbook.error)}` : ""}</p>`;
   el("logCsv").addEventListener("click", () => {
-    const head = ["Zeit UTC","Reisetag","Bordzeit","Breite","Laenge","Fahrt kn","Kurs","Position aus","Temperatur C","Gefuehlt C","Wettercode","Wetter","Wind kn","Boeen kn","Windrichtung","Luftdruck hPa","Bewoelkung %","Niederschlag mm","Welle m","Periode s","Wellenrichtung","Duenung m","Wasser C"];
+    const head = ["Zeit UTC","Reisetag","Bordzeit","Breite","Laenge","Fahrt kn","Kurs","Position aus","Temperatur C","Gefuehlt C","Wettercode","Wetter","Wind kn","Boeen kn","Windrichtung","Luftdruck hPa","Bewoelkung %","Niederschlag mm","Welle m","Periode s","Wellenrichtung","Duenung m","Wasser C","Wetterwarnung"];
     const de = v => v === null || v === undefined ? "" : String(v).replace(".", ",");
     const lines = all.map(sl => {
       const t = sl.h * 3600000, off = shipOffsetAt(t), w = sl.w || [], se = sl.s || [];
       return [new Date(t).toISOString().slice(0, 16).replace("T", " "), bordDay(t), stampIn(t, off), de(sl.p[0]), de(sl.p[1]), de(sl.v[0]), de(sl.v[1]), Q_LABEL[sl.q] || sl.q,
-        de(w[0]), de(w[1]), de(w[2]), w[2] === null || w[2] === undefined ? "" : wmo(w[2])[0], de(w[3]), de(w[4]), de(w[5]), de(w[6]), de(w[7]), de(w[8]), de(se[0]), de(se[1]), de(se[2]), de(se[3]), de(se[4])]
+        de(w[0]), de(w[1]), de(w[2]), w[2] === null || w[2] === undefined ? "" : wmo(w[2])[0], de(w[3]), de(w[4]), de(w[5]), de(w[6]), de(w[7]), de(w[8]), de(se[0]), de(se[1]), de(se[2]), de(se[3]), de(se[4]), logWarnOf(sl).map(k => WARN_WORD[k]).join(", ")]
         .map(v => `"${String(v).replace(/"/g, '""')}"`).join(";");
     });
     const blob = new Blob(["﻿" + head.join(";") + "\r\n" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});

@@ -201,7 +201,9 @@ Koordinaten, Reihenfolge und Seiten sind aus Seekarten-Wissen zusammengestellt u
 ## Logbuch: wie es wirklich war
 
 Der Knopf **Logbuch** (`index.html#logbuch`) zeigt für jeden Reisetag, was tatsächlich war: gefahrene Strecke, Fahrt,
-Luft- und Wassertemperatur, Wind, Böen, Wellen, Luftdruck und Regen, dazu die Gesamtbilanz der Reise. „Alle Stundenwerte
+Luft- und Wassertemperatur, Wind, Böen, Wellen, Luftdruck und Regen, dazu die Gesamtbilanz der Reise. Hat das Wetter
+die Schwellen der Wetterwarnungen tatsächlich erreicht (Böen ab 34 kn, Wellen ab 2,5 m, Gewitter, Starkregen, Hitze ab
+35 °C), steht beim Tag eine Wetterwarnung mit Höchstwert und Dauer; die Bilanz zählt die Tage mit Warnung. „Alle Stundenwerte
 als CSV sichern“ liefert die Rohdaten für Excel.
 
 Der Positions-Job schreibt dafür bei jedem Durchgang fort (`scripts/log-voyage.mjs`, Branch `position-data`):
