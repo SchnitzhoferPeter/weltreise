@@ -130,16 +130,26 @@ svg.ic{width:22px;height:22px;flex:0 0 auto;stroke:currentColor;fill:none;stroke
 .log-months,.log-days{display:grid;grid-template-columns:repeat(141,1fr);gap:2px}
 .log-months{margin-bottom:6px}
 .log-months span{font-size:13px;font-weight:600;color:var(--ink-2);border-left:1px solid var(--line);padding-left:6px;white-space:nowrap;overflow:hidden}
-.log-days{height:38px;align-items:end}
-.day{height:40%;background:var(--sea);border:0;padding:0;border-radius:2px;transition:height .18s ease,background .18s ease}
+/* Höhe und Farbe eines Balkens zeigen immer nur die Art des Tages (hoch = Hafentag, flach = Seetag).
+   „Heute“ ist ein eigener Zeiger darüber und ändert weder das eine noch das andere. */
+.log-days{height:38px;align-items:end;margin-top:28px}
+.day{position:relative;height:40%;background:var(--sea);border:0;padding:0;border-radius:2px;transition:background .18s ease,opacity .18s ease}
 .day.port{height:100%;background:var(--brass);opacity:.72}
 .day.port.multi{opacity:1}
-.day:hover,.day:focus-visible{background:var(--live);height:100%;opacity:1}
-.day.is-active{background:var(--ink);height:100%;opacity:1}
-.day.is-today{background:var(--live)!important;height:100%!important;opacity:1!important}
+.day.is-past{opacity:.38;filter:saturate(.4)}
+.day:hover,.day:focus-visible{background:var(--live);opacity:1;filter:none}
+.day.is-active{background:var(--ink);opacity:1;filter:none}
+.day.is-today{opacity:1;filter:none;outline:2.5px solid var(--live);outline-offset:2px;z-index:2}
+.day.is-today::before{content:"Heute";position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);background:var(--live);color:#fff;font:700 12px/1 'Inter',system-ui,sans-serif;padding:4px 7px;border-radius:4px;white-space:nowrap;pointer-events:none}
+.day.is-today::after{content:"";position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--live);border-bottom:0;pointer-events:none}
+.day.is-today.at-start::before{left:-4px;transform:none}
+.day.is-today.at-end::before{left:auto;right:-4px;transform:none}
 .log-legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:9px;font-size:14px;color:var(--ink-2)}
 .log-legend span{display:flex;align-items:center;gap:7px}
 .log-legend i{display:inline-block;width:12px;height:12px;border-radius:2px}
+/* Klartext zu heute: bleibt links stehen, auch wenn die Leiste am Handy seitlich rollt */
+#logToday{position:sticky;left:0;width:max-content;max-width:calc(100vw - 40px);margin-bottom:10px;font-size:15px;color:var(--ink-2);line-height:1.35}
+#logToday b{color:var(--live);font-weight:700}
 #logHint{margin-left:auto}
 
 /* ---------- Bordkarte ---------- */
@@ -675,12 +685,12 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
     </div>
     <div class="log">
       <div class="log-inner">
+        <div id="logToday" hidden></div>
         <div class="log-months" id="logMonths"></div>
         <div class="log-days" id="logDays"></div>
         <div class="log-legend">
           <span><i style="background:var(--brass)"></i>Hafentag</span>
-          <span><i style="background:var(--sea)"></i>Seetag</span>
-          <span><i style="background:var(--live)"></i>Heute</span>
+          <span><i style="background:var(--sea);height:5px;align-self:flex-end;margin-bottom:3px"></i>Seetag</span>
           <span id="logHint">Tag anklicken, um zum Hafen zu springen</span>
         </div>
       </div>
@@ -1787,11 +1797,42 @@ daysEl.innerHTML = Array.from({length:TOTAL_DAYS}, (_, k) => {
   const label = c ? `Tag ${d}, ${fmtFull(d)} · ${c.n}` : `Tag ${d}, ${fmtFull(d)} · Seetag`;
   return `<button class="${cls}" data-day="${d}" data-i="${idx}" title="${label}" aria-label="${label}"></button>`;
 }).join("");
+/* Reisetag nach dem Kalender an Bord (nicht nach UTC): abends in Honolulu ist es an Bord noch derselbe Tag */
+const bordDay = now => Math.min(TOTAL_DAYS, Math.max(0, Math.floor((now + shipOffsetAt(now) * 60000 - START) / 86400000) + 1));
+let todayShown = 0;
 function markToday(){
-  const d = dayNoOf(Date.now());
-  daysEl.querySelectorAll(".day.is-today").forEach(x => x.classList.remove("is-today"));
-  const x = daysEl.querySelector(`.day[data-day="${d}"]`);
-  if(x && d >= 1) x.classList.add("is-today");
+  const now = Date.now(), d = now < CALLS[0].depUtc - 86400000 || now > CALLS[CALLS.length - 1].arrUtc + 86400000 ? 0 : bordDay(now);
+  daysEl.querySelectorAll(".day").forEach(x => {
+    const n = +x.dataset.day;
+    x.classList.toggle("is-past", d >= 1 && n < d);
+    x.classList.toggle("is-today", n === d);
+    x.classList.toggle("at-start", n === d && d <= 3);
+    x.classList.toggle("at-end", n === d && d >= TOTAL_DAYS - 2);
+  });
+  /* Klartext: was ist heute, und wann kommt der nächste Hafen */
+  const out = el("logToday");
+  out.hidden = d < 1;
+  if(d < 1) return;
+  const idx = dayOwner[d], c = idx >= 0 ? CALLS[idx] : null;
+  let what, more = "";
+  if(c && c.transit) what = `Durchfahrt ${short(c.n)}`;
+  else if(c){
+    what = `Hafentag in ${short(c.n)}`;
+    more = c.type === "start" ? ` · Abfahrt ${c.dep}` : c.type === "end" ? ` · Ankunft ${c.arr}`
+      : c.d2 > c.d1 ? (d === c.d1 ? ` · Ankunft ${c.arr}, über Nacht im Hafen` : d === c.d2 ? ` · Abfahrt ${c.dep}` : " · im Hafen")
+      : ` · ${c.arr}–${c.dep} Ortszeit`;
+  } else {
+    what = "Seetag";
+    const next = CALLS.find(x => !x.transit && x.d1 > d) || CALLS.find(x => x.d1 > d);
+    if(next) more = ` · nächster Hafen ${short(next.n)} ${next.d1 - d === 1 ? "morgen" : "in " + (next.d1 - d) + " Tagen"}`;
+  }
+  out.innerHTML = `<b>Heute: ${esc(what)}</b> · Tag ${d}, ${fmtDM(d)}${esc(more)}`;
+  /* Am Handy ist die Leiste breiter als der Bildschirm: einmal zum heutigen Tag rollen */
+  if(todayShown !== d){
+    todayShown = d;
+    const x = daysEl.querySelector(".day.is-today"), log = daysEl.closest(".log");
+    if(x && log && log.scrollWidth > log.clientWidth) log.scrollLeft = Math.max(0, x.getBoundingClientRect().left - log.getBoundingClientRect().left + log.scrollLeft - log.clientWidth / 2);
+  }
 }
 daysEl.addEventListener("click", e => {
   const b = e.target.closest(".day");
