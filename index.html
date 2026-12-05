@@ -150,6 +150,7 @@ svg.ic{width:22px;height:22px;flex:0 0 auto;stroke:currentColor;fill:none;stroke
 /* Klartext zu heute: bleibt links stehen, auch wenn die Leiste am Handy seitlich rollt */
 #logToday{position:sticky;left:0;width:max-content;max-width:calc(100vw - 40px);margin-bottom:10px;font-size:15px;color:var(--ink-2);line-height:1.35}
 #logToday b{color:var(--live);font-weight:700}
+#logToday a{color:var(--live);font-weight:600}
 #logHint{margin-left:auto}
 
 /* ---------- Bordkarte ---------- */
@@ -291,6 +292,12 @@ svg.ic{width:22px;height:22px;flex:0 0 auto;stroke:currentColor;fill:none;stroke
 .body h3 .more{font-family:'Source Sans 3',system-ui,sans-serif;font-size:15px;font-weight:600;color:var(--brass);white-space:nowrap}
 .body ul.plain{margin:0;padding:0;list-style:none}
 .body ul.plain li{padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:17px}
+.stop-fp{display:block;margin-top:-1px;padding:0 22px 12px 112px;background:var(--card);font-size:14px;font-weight:600;color:var(--live);text-decoration:none;border-bottom:1px solid var(--line-soft)}
+.stop-fp:hover{text-decoration:underline}
+.fp-links{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+.fp-form textarea{width:100%;box-sizing:border-box;min-height:76px;margin-top:10px;background:var(--paper);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:10px 12px;font:inherit;font-size:16px}
+.fp-form .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.fp-form small{display:block;margin-top:8px;font-size:14px;color:var(--ink-2);line-height:1.4}
 .hint{margin-top:16px;padding:12px 14px;border-radius:var(--r);background:var(--card);border:1px solid var(--line-soft);font-size:15px;color:var(--ink)}
 .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
 .credit{padding:16px 22px 28px;font-size:13px;color:var(--ink-3)}
@@ -573,6 +580,7 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
   .stops{overflow:visible}
   .now-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stop{grid-template-columns:64px minmax(0,1fr) auto;padding:13px 18px}
+  .stop-fp{padding-left:96px;padding-right:18px}
   .sea .wave svg{width:30px;height:30px}
   .sea{grid-template-columns:64px minmax(0,1fr);padding:12px 18px}
   .clockrow{padding-left:96px}
@@ -608,6 +616,7 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
   .ledger-head{flex-wrap:wrap;padding:10px 16px}
   .search{flex:1 1 180px}
   .stop{grid-template-columns:64px minmax(0,1fr);gap:3px 14px;padding:13px 16px;align-items:start}
+  .stop-fp{padding-left:94px;padding-right:16px}
   .stop .day-no{grid-row:1 / span 2}
   .stop .day-no i{flex-wrap:wrap}
   .stop.is-next .day-no i::after{flex:1 1 100%;margin-left:0;line-height:1.2}
@@ -1491,6 +1500,52 @@ const PHRASES = [
    ko:"도와주시겠어요?", zh:"可以幫我一下嗎？", vi:"Bạn có thể giúp tôi được không?", th:"ช่วยฉันหน่อยได้ไหม", ms:"Boleh tolong saya?"}
 ];
 const langFor = c => PHRASE_LANG[c.c] || PHRASE_LANG[c.c.split(" · ")[0]] || "en";
+/* ---------- Absprung zum Tagebuch-Eintrag in FindPenguins ----------
+   Je Anlauf lassen sich die Links der zugehörigen FindPenguins-Einträge hinterlegen (im Eintrag auf „Teilen“ → Link
+   kopieren). Sie werden wie Liegeplatz und Höhepunkt mit allen geteilt (Bereich notes) und erscheinen als direkter
+   Absprung im Hafenblatt, in der Routenliste und in der Zeile „Heute“. FindPenguins selbst lässt sich nicht auslesen. */
+const fpKey = c => "findpenguins|" + excKey(c);
+const fpParse = text => [...new Set((String(text || "").match(/https:\/\/(?:[a-z0-9-]+\.)*findpenguins\.com\/[^\s"'<>]+/gi) || []).map(u => u.replace(/[.,;)]+$/, "")))].slice(0, 6);
+const fpLinks = c => fpParse((notes[fpKey(c)] || {}).text);
+function setFpLinks(c, text){
+  const key = fpKey(c);
+  notes[key] = {text:fpParse(text).join("\n"), updatedAt:Date.now(), by:who};
+  saveNotes();
+  return syncPut(`notes/${syncKey(key)}`, notes[key]);
+}
+function renderDiaryHint(i, editing){
+  const dh = el("diaryHint"), c = CALLS[i];
+  if(!dh || !c) return;
+  const links = c.transit ? [] : fpLinks(c);
+  if(!diary.url && !links.length && !editing){ dh.hidden = true; return; }
+  dh.hidden = false;
+  const trip = diary.url ? (diary.embed ? `<a href="#" id="diaryOpen">Reisetagebuch auf FindPenguins</a>` : `<a href="${esc(diary.url)}" target="_blank" rel="noopener">Reisetagebuch auf FindPenguins</a>`) : "Reisetagebuch auf FindPenguins";
+  const by = (notes[fpKey(c)] || {}).by;
+  dh.innerHTML = (links.length
+      ? `<b>Was wir hier erlebt haben</b>
+         <div class="fp-links">${links.map((u, k) => `<a class="btn primary" href="${esc(u)}" target="_blank" rel="noopener">${links.length > 1 ? `Tagebuch-Eintrag ${k + 1} öffnen` : "Tagebuch-Eintrag öffnen"}</a>`).join("")}</div>
+         <span style="font-size:14px;color:var(--ink-2)">Fotos und Text von Bord in FindPenguins${by ? `, verlinkt von ${esc(by)}` : ""} · gesamtes ${trip}</span>`
+      : `Was hier erlebt wurde, steht im ${trip} – mit Fotos und Text von Bord.`)
+    + (c.transit ? "" : editing
+      ? `<form class="fp-form" id="fpForm"><textarea name="links" placeholder="https://findpenguins.com/…" aria-label="Links der FindPenguins-Einträge">${esc(links.join("\n"))}</textarea>
+          <div class="row"><button class="btn primary" type="submit">Speichern</button><button class="btn" type="button" id="fpCancel">Abbrechen</button></div>
+          <small>In FindPenguins den Eintrag öffnen, auf „Teilen“ tippen und den Link kopieren, dann hier einfügen. Mehrere Einträge: je Zeile ein Link. Zum Entfernen das Feld leeren. Der Link wird mit allen geteilt.</small></form>`
+      : `<div style="margin-top:10px"><button class="chip" type="button" id="fpEdit">${links.length ? "Links ändern" : "Eintrag direkt verlinken"}</button></div>`);
+  const dl = el("diaryOpen");
+  if(dl) dl.addEventListener("click", e => { e.preventDefault(); openDiary(); });
+  const ed = el("fpEdit"), form = el("fpForm");
+  if(ed) ed.addEventListener("click", () => { renderDiaryHint(i, true); el("fpForm").links.focus(); });
+  if(form){
+    el("fpCancel").addEventListener("click", () => renderDiaryHint(i));
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const raw = form.links.value.trim();
+      if(raw && !fpParse(raw).length){ toast("Das ist kein Link zu findpenguins.com – bitte den Link aus „Teilen“ in FindPenguins einfügen."); return; }
+      setFpLinks(c, raw); renderDiaryHint(i); renderList(); markToday();
+    });
+  }
+}
+
 const berthKey = c => "liegeplatz|" + excKey(c);
 function berthOf(c){
   try{ const v = JSON.parse((notes[berthKey(c)] || {}).text || "{}"); return v && typeof v === "object" ? v : {}; }catch(e){ return {}; }
@@ -1756,7 +1811,7 @@ function renderList(){
         <span class="day-no num"><i>${icon(c.transit ? "wave" : "anchor")}Tag ${c.d1}${c.d2 > c.d1 ? "–" + c.d2 : ""}</i><small>${c.d2 > c.d1 ? `${dateOf(c.d1).getUTCDate()}.–${fmtShort(c.d2)}` : fmtShort(c.d1)}</small></span>
         <span style="min-width:0"><span class="name">${c.n.replace(" | ", ", ")}</span><span class="sub">${sub}</span></span>
         <span class="dur num">${times}<em>${h === null ? (c.type === "start" ? "Start" : "Ziel") : c.transit ? "Durchfahrt" : fmtDur(h)}</em></span>
-      </button></li>`;
+      </button>${(() => { const fp = c.transit ? [] : fpLinks(c); return fp.length ? `<a class="stop-fp" href="${esc(fp[0])}" target="_blank" rel="noopener" title="Öffnet den Eintrag in FindPenguins">Tagebuch-Eintrag in FindPenguins ↗</a>` : ""; })()}</li>`;
   });
   stopsEl.innerHTML = shown ? html : `<li class="empty">Kein Hafen gefunden. Suchbegriff anpassen oder Filter lösen.</li>`;
 }
@@ -1826,7 +1881,8 @@ function markToday(){
     const next = CALLS.find(x => !x.transit && x.d1 > d) || CALLS.find(x => x.d1 > d);
     if(next) more = ` · nächster Hafen ${short(next.n)} ${next.d1 - d === 1 ? "morgen" : "in " + (next.d1 - d) + " Tagen"}`;
   }
-  out.innerHTML = `<b>Heute: ${esc(what)}</b> · Tag ${d}, ${fmtDM(d)}${esc(more)}`;
+  const fp = c && !c.transit ? fpLinks(c) : [];
+  out.innerHTML = `<b>Heute: ${esc(what)}</b> · Tag ${d}, ${fmtDM(d)}${esc(more)}${fp.length ? ` · <a href="${esc(fp[0])}" target="_blank" rel="noopener">Tagebuch-Eintrag ↗</a>` : ""}`;
   /* Am Handy ist die Leiste breiter als der Bildschirm: einmal zum heutigen Tag rollen */
   if(todayShown !== d){
     todayShown = d;
@@ -2409,7 +2465,8 @@ function renderSyncLine(){
 /* Nach fremden Änderungen nur das Nötige neu zeichnen – ein offenes Formular bleibt erhalten */
 function refreshShared(){
   renderList(); renderNow(); renderStats();
-  if(sheet.classList.contains("is-open") && sheetMode === "port" && activeIdx >= 0) renderExcursions(activeIdx);
+  if(sheet.classList.contains("is-open") && sheetMode === "port" && activeIdx >= 0){ renderExcursions(activeIdx); if(!el("fpForm")) renderDiaryHint(activeIdx); }
+  markToday();
 }
 async function syncNow(){
   if(!sync.url || sync.pending) return;
@@ -3666,16 +3723,8 @@ function renderSheet(i){
     catch(err){ e.target.textContent = "Kopieren nicht möglich"; }
   });
 
-  /* Verweis aufs Tagebuch */
-  if(diary.url){
-    const dh = el("diaryHint");
-    dh.hidden = false;
-    dh.innerHTML = diary.embed
-      ? `Was hier erlebt wurde, steht im <a href="#" id="diaryOpen">Reisetagebuch auf FindPenguins</a> – mit Fotos und Text von Bord.`
-      : `Was hier erlebt wurde, steht im <a href="${esc(diary.url)}" target="_blank" rel="noopener">Reisetagebuch auf FindPenguins</a> – mit Fotos und Text von Bord.`;
-    const dl = el("diaryOpen");
-    if(dl) dl.addEventListener("click", e => { e.preventDefault(); openDiary(); });
-  }
+  /* Verweis aufs Tagebuch, mit direktem Absprung zum Eintrag */
+  renderDiaryHint(i);
   el("shareBtn").addEventListener("click", async e => {
     const url = location.origin + location.pathname + `#hafen-${i}`;
     try{ await navigator.clipboard.writeText(url); e.target.textContent = "Link kopiert"; }

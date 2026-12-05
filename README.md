@@ -206,6 +206,13 @@ Hafendetail öffnen ihn direkt. Wird der Trip einmal öffentlich, kann in `embed
 Einbettungsadresse (`https://findpenguins.com/embed/<nutzer>/trip/<trip>?v=1`) eingetragen werden –
 dann zeigt die Seite den Trip in einem eigenen Bereich.
 
+**Direkter Absprung je Hafen.** Im Hafenblatt lässt sich unter „Eintrag direkt verlinken“ der Link des zugehörigen
+FindPenguins-Eintrags hinterlegen (im Eintrag auf „Teilen“ → Link kopieren; mehrere Einträge: je Zeile ein Link).
+Die Links werden wie Liegeplatz und Höhepunkt mit allen geteilt (Bereich `notes`, Schlüssel `findpenguins|<Hafen>|<Tag>`).
+Danach führt der Knopf **Tagebuch-Eintrag öffnen** im Hafenblatt direkt zum Eintrag; dieselbe Verknüpfung steht in der
+Routenliste unter dem Hafen und am Hafentag in der Zeile „Heute“ über der Zeitleiste. Angenommen werden nur Adressen auf
+`findpenguins.com`. Automatisch zuordnen lässt sich das nicht: FindPenguins bietet für private Trips keine Schnittstelle.
+
 ## Gemeinsame Landausflüge
 
 Selbst eingetragene Landausflüge liegen zuerst im Browser. Ist in `data/sync.json` die Adresse
