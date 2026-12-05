@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-05T16:36:23.242Z",
+ "checked": "2026-12-05T17:36:23.143Z",
  "error": null,
  "user": "6czwlhrtg05ro",
  "entries": [
@@ -98,6 +98,14 @@
    "ort": "Atlantischer Ozean",
    "fotos": 4,
    "bild": "3ntjisqyowwpq"
+  },
+  {
+   "id": "6b144a4811d408-02616871",
+   "title": "Stürmische See",
+   "date": "2026-12-05",
+   "ort": "Atlantischer Ozean",
+   "fotos": 1,
+   "bild": ""
   }
  ]
 }
