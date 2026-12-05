@@ -16,7 +16,8 @@ if(process.argv[2] === "--changed"){
   const sent = j => JSON.stringify((j && j.sent) || {});
   let changed = !s0 || !!s1 !== !!s0 || !!(s1 && s1.received) !== !!s0.received || (s1 && s1.error || null) !== (s0.error || null)
     || sent(now("unterwegs-state.json")) !== sent(old("unterwegs-state.json"))
-    || JSON.stringify((now("tagebuch.json") || {}).entries || []) !== JSON.stringify((old("tagebuch.json") || {}).entries || []);
+    || JSON.stringify((now("tagebuch.json") || {}).entries || []) !== JSON.stringify((old("tagebuch.json") || {}).entries || [])
+    || JSON.stringify((now("logbuch.json") || {}).slots || []) !== JSON.stringify((old("logbuch.json") || {}).slots || []);
   if(!changed && p1 && (!p0 || p1.timestamp !== p0.timestamp)){
     const nm = p0 ? Math.hypot((p1.lat - p0.lat) * 60, (p1.lon - p0.lon) * 60 * Math.cos(p1.lat * Math.PI / 180)) : 99;
     changed = nm >= 0.1 || Math.abs((p1.sog || 0) - (p0.sog || 0)) >= 1;
