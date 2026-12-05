@@ -205,6 +205,9 @@ Erlebtes wird nicht in der App notiert, sondern in FindPenguins gepostet – und
 - **Im Hafenblatt** stehen unter „Was wir hier erlebt haben“ die Einträge zu diesem Hafen, mit Fotos und Text.
 - **An Seetagen** führt in der Routenliste „Tagebuch: …“ zum Eintrag.
 - **Der Knopf Tagebuch** (`index.html#tagebuch`) zeigt alle Einträge, die neuesten zuerst.
+- **Auf der Karte** trägt jeder Hafen mit Eintrag eine runde Fotomarke mit dem Titelbild des neuesten Eintrags, bei
+  mehreren Einträgen mit Anzahl. Antippen öffnet das Hafenblatt beim Tagebuch. Das Vorschaubild kommt direkt von
+  FindPenguins (`media.fp-files.com`); gespeichert wird nur der Dateiname.
 
 So funktioniert es: FindPenguins hat keine Schnittstelle. Der Positions-Job liest deshalb etwa jede halbe Stunde die
 Trip-Seite (`scripts/fetch-diary.mjs`, Adresse im Feld `liste` von `data/tagebuch.json`) und legt je Eintrag Kennung,

@@ -1,6 +1,6 @@
 /* Liest die Liste der Tagebuch-Einträge aus der Trip-Seite auf FindPenguins.
    Läuft im Positions-Job etwa alle 30 Minuten. Ergebnis: out/tagebuch.json mit Kennung, Titel, Datum, Ort und
-   Anzahl der Fotos je Eintrag. Texte und Fotos werden NICHT kopiert – die App zeigt jeden Eintrag über die
+   Anzahl der Fotos und dem Dateinamen des Titelbilds je Eintrag. Texte und Fotos werden NICHT kopiert – die App zeigt jeden Eintrag über die
    offizielle Einbettung von FindPenguins (findpenguins.com/embed/<nutzer>/footprint/<kennung>).
 
    Quelle: Feld "liste" in data/tagebuch.json (Trip-Seite ohne Freigabeschlüssel). FindPenguins hat dafür keine
@@ -32,7 +32,9 @@ function parse(html){
     if(!id || !date) return null;
     /* „3. Dezember in Portugal“ / „1. Dezember, Atlantischer Ozean“ → Land oder Seegebiet */
     const where = place ? plain(place[1]).replace(/^.*?(?:\sin\s+|,\s*)/, "") : "";
-    return {id, title: title ? plain(title[1]).slice(0, 120) : "", date, ort: where.slice(0, 80), fotos: photos};
+    /* Titelbild: nur der Dateiname. Die App lädt das Vorschaubild direkt von FindPenguins (für die Fotomarke auf der Karte). */
+    const cover = (/data-filename="([0-9a-z]{6,40})\.(?:jpe?g|png|webp)"/i.exec(block) || [])[1] || "";
+    return {id, title: title ? plain(title[1]).slice(0, 120) : "", date, ort: where.slice(0, 80), fotos: photos, bild: cover};
   }).filter(Boolean);
 }
 async function get(url){

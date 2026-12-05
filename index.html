@@ -356,6 +356,14 @@ svg.ic{width:22px;height:22px;flex:0 0 auto;stroke:currentColor;fill:none;stroke
 .diary-intro{padding:18px 22px 6px;display:flex;flex-direction:column;gap:6px}
 .diary-intro h2{margin:0;font-family:'Newsreader',Georgia,serif;font-size:30px;font-weight:700;line-height:1.1}
 .diary-intro p{margin:0;font-size:16px;color:var(--ink-2)}
+/* Fotomarke auf der Karte: Hafen mit Tagebuch-Eintrag */
+.fp-pin{position:relative;width:46px;height:46px;border-radius:50%;background:var(--brass);border:3px solid #fff;box-shadow:0 2px 8px rgba(20,35,58,.45);overflow:visible;cursor:pointer}
+.fp-pin img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.fp-pin::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#fff;border-bottom:0;margin-top:1px}
+.fp-pin i{position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--live);color:#fff;font:700 12px/18px 'Inter',system-ui,sans-serif;text-align:center;border:1.5px solid #fff}
+.fp-pin.sm{width:30px;height:30px;border-width:2px}
+.fp-pin.sm i{display:none}
+.fp-pin.noimg::before{content:"";position:absolute;inset:26%;border-radius:3px;border:2px solid #fff}
 .fp-card{margin:14px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
 .fp-card header{padding:12px 14px 10px;background:var(--card);border-bottom:1px solid var(--line-soft)}
 .fp-card header b{display:block;font-family:'Newsreader',Georgia,serif;font-size:21px;line-height:1.2;color:var(--ink)}
@@ -3850,12 +3858,46 @@ async function loadDiaryEntries(){
   if(!d || !Array.isArray(d.entries)){ try{ d = await fetchJson("data/tagebuch-eintraege.json" + bust); }catch(e){ d = null; } }
   if(!d || !Array.isArray(d.entries) || !/^[0-9a-z]{6,30}$/i.test(d.user || "")) return false;
   const list = d.entries.filter(e => e && /^[0-9a-z-]{10,60}$/i.test(e.id || "") && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ""))
-    .map(e => Object.assign({id:e.id, title:String(e.title || "Eintrag").slice(0, 120), date:e.date, ort:String(e.ort || "").slice(0, 80), fotos:+e.fotos || 0}, diaryCallFor(e)));
+    .map(e => Object.assign({id:e.id, title:String(e.title || "Eintrag").slice(0, 120), date:e.date, ort:String(e.ort || "").slice(0, 80), fotos:+e.fotos || 0,
+      bild:/^[0-9a-z]{6,40}$/i.test(e.bild || "") ? e.bild : ""}, diaryCallFor(e)));
   const changed = JSON.stringify(list) !== JSON.stringify(diaryEntries);
   diaryEntries = list; diaryUser = d.user;
   el("diaryBtn").hidden = !diary.url && !list.length;
+  if(changed) drawDiaryPins();
   return changed;
 }
+/* ---------- Fotomarken auf der Karte ----------
+   Jeder Hafen mit Tagebuch-Eintrag bekommt das Titelbild des neuesten Eintrags als runde Marke über dem Hafenpunkt,
+   bei mehreren Einträgen mit Anzahl. Antippen öffnet das Hafenblatt beim Tagebuch. Das Vorschaubild kommt direkt von
+   FindPenguins; lässt es sich nicht laden, bleibt eine Marke ohne Bild. */
+const fpLayer = L.layerGroup().addTo(map);
+let fpPins = [];
+const fpThumb = e => `https://media.fp-files.com/footprint/${e.id}/${e.bild}_m_s.jpg`;
+function drawDiaryPins(){
+  fpLayer.clearLayers();
+  fpPins = CALLS.map((c, i) => {
+    const list = diaryFor(i);
+    if(c.transit || !list.length) return null;
+    const cover = list.slice().reverse().find(e => e.bild) || null;
+    const m = L.marker([c.lat, c.lon], {zIndexOffset:500, keyboard:false});
+    m.bindTooltip(`<b>${esc(short(c.n))}</b><i>${list.length === 1 ? "Tagebuch: " + esc(list[0].title) : list.length + " Tagebuch-Einträge"}</i>`, {className:"port-tip", direction:"top", offset:[0, -58]});
+    m.on("click", () => { select(i, true); setTimeout(() => { const d = el("diaryHint"); if(d) d.scrollIntoView({block:"start", behavior:"smooth"}); }, 700); });
+    return {i, m, n:list.length, cover};
+  }).filter(Boolean);
+  fpPins.forEach(p => fpLayer.addLayer(p.m));
+  sizeDiaryPins(true);
+}
+function sizeDiaryPins(force){
+  const small = map.getZoom() < 4;
+  fpPins.forEach(p => {
+    if(!force && p.small === small) return;
+    p.small = small;
+    const px = small ? 30 : 46;
+    p.m.setIcon(L.divIcon({className:"", iconSize:[px, px], iconAnchor:[px / 2, px + 14],
+      html:`<div class="fp-pin${small ? " sm" : ""}${p.cover ? "" : " noimg"}">${p.cover ? `<img src="${fpThumb(p.cover)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ""}${p.n > 1 ? `<i>${p.n}</i>` : ""}</div>`}));
+  });
+}
+map.on("zoomend", () => sizeDiaryPins(false));
 const diaryFor = i => diaryEntries.filter(e => e.call === i);
 const diaryAtSea = (from, to) => diaryEntries.filter(e => e.call < 0 && e.day >= from && e.day <= to);
 const fpUrl = e => `https://findpenguins.com/${diaryUser}/footprint/${e.id}`;
