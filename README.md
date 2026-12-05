@@ -203,7 +203,9 @@ Koordinaten, Reihenfolge und Seiten sind aus Seekarten-Wissen zusammengestellt u
 Erlebtes wird nicht in der App notiert, sondern in FindPenguins gepostet – und erscheint von dort in der App:
 
 - **Im Hafenblatt** stehen unter „Was wir hier erlebt haben“ die Einträge zu diesem Hafen, mit Fotos und Text.
-- **An Seetagen** führt in der Routenliste „Tagebuch: …“ zum Eintrag.
+- **Seetage mit Eintrag** sind anklickbar – in der Routenliste, auf der Zeitleiste und als Fotomarke auf der Karte
+  (dort, wo das Schiff an diesem Tag mittags laut Fahrplan war). Es öffnet sich ein Blatt für die Seestrecke mit den
+  Einträgen (`index.html#seetag-<Nummer des Hafens davor>`).
 - **Der Knopf Tagebuch** (`index.html#tagebuch`) zeigt alle Einträge, die neuesten zuerst.
 - **Auf der Karte** trägt jeder Hafen mit Eintrag eine runde Fotomarke mit dem Titelbild des neuesten Eintrags, bei
   mehreren Einträgen mit Anzahl. Antippen öffnet das Hafenblatt beim Tagebuch. Das Vorschaubild kommt direkt von

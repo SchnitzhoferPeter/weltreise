@@ -375,8 +375,11 @@ svg.ic{width:22px;height:22px;flex:0 0 auto;stroke:currentColor;fill:none;stroke
 .fp-card footer a{color:var(--brass);font-weight:600}
 .fp-list{padding:0 22px 30px}
 .fp-day{margin:22px 0 0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brass)}
-.sea-fp{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.sea-fp button{font-size:14px;color:var(--live);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-align:left;padding:2px 0}
+/* Seetage mit Tagebuch-Eintrag sind anklickbar */
+.sea.has-fp{cursor:pointer;transition:background .14s ease}
+.sea.has-fp:hover,.sea.has-fp.is-active{background:var(--live-soft)}
+.sea-open{display:block;margin-top:6px;font-size:14px;color:var(--live);font-weight:600;text-align:left;padding:2px 0;line-height:1.4}
+.sea-open u{text-underline-offset:3px}
 @media (max-width:980px){ .fp-list{padding:0 16px 30px} }
 .diary-frame{margin:14px 22px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);min-height:70vh}
 .diary-frame iframe{display:block;width:100%;height:78vh;border:0;background:var(--card)}
@@ -1759,10 +1762,11 @@ function renderList(){
       const gap = c.d1 - CALLS[i - 1].d2 - 1;
       if(gap > 0){
         const from = CALLS[i-1].d2 + 1, to = c.d1 - 1;
-        html += `<li class="sea"><span class="wave">${icon("wave")}</span><div>
+        const seaFp = diaryAtSea(from, to);
+        html += `<li class="sea${seaFp.length ? " has-fp" : ""}${seaIdx === i - 1 ? " is-active" : ""}"${seaFp.length ? ` data-sea="${i - 1}"` : ""}><span class="wave">${icon("wave")}</span><div>
           <b>${gap === 1 ? "Seetag" : gap + " Seetage"}</b>
           <span>${gap === 1 ? fmtDM(from) : `${fmtDM(from)} bis ${fmtDM(to)}`} · ${c.r === CALLS[i-1].r ? c.r : CALLS[i-1].r + " → " + c.r}</span>
-          ${(() => { const fp = diaryAtSea(from, to); return fp.length ? `<span class="sea-fp">${fp.map(e => `<button type="button" data-fp="${e.id}">Tagebuch: ${esc(e.title)}</button>`).join("")}</span>` : ""; })()}</div></li>`;
+          ${seaFp.length ? `<button type="button" class="sea-open"><u>${seaFp.length === 1 ? "Tagebuch-Eintrag" : seaFp.length + " Tagebuch-Einträge"} ansehen</u>: ${seaFp.map(e => esc(e.title)).join(" · ")}</button>` : ""}</div></li>`;
       }
       const ch = CLOCK_CHANGES.find(x => x.to === i);
       if(ch) html += `<li class="clockrow">${icon("clock")}<span>${clockText(ch)} · Bordzeit dann ${zoneTag(c.arrUtc || c.depUtc, c.tz)}</span></li>`;
@@ -1785,8 +1789,8 @@ function renderList(){
   stopsEl.innerHTML = shown ? html : `<li class="empty">Kein Hafen gefunden. Suchbegriff anpassen oder Filter lösen.</li>`;
 }
 stopsEl.addEventListener("click", e => {
-  const fp = e.target.closest("button[data-fp]");
-  if(fp) return openDiary(fp.dataset.fp);
+  const sea = e.target.closest("li.sea[data-sea]");
+  if(sea) return openSea(+sea.dataset.sea);
   const btn = e.target.closest(".stop");
   if(btn) select(+btn.dataset.i, true);
 });
@@ -1865,7 +1869,11 @@ daysEl.addEventListener("click", e => {
   if(!b) return;
   const i = +b.dataset.i;
   if(i >= 0) select(i, true);
-  else el("logHint").textContent = `Tag ${b.dataset.day}: Seetag, ${fmtFull(+b.dataset.day)}`;
+  else {
+    const d = +b.dataset.day, a = seaLegOf(d);
+    if(a >= 0 && diaryAtSea(CALLS[a].d2 + 1, CALLS[a + 1].d1 - 1).length) openSea(a);
+    else el("logHint").textContent = `Tag ${d}: Seetag, ${fmtFull(d)}`;
+  }
 });
 function markLogDays(i){
   daysEl.querySelectorAll(".day.is-active").forEach(x => x.classList.remove("is-active"));
@@ -3889,6 +3897,17 @@ function drawDiaryPins(){
     m.on("click", () => { select(i, true); setTimeout(() => { const d = el("diaryHint"); if(d) d.scrollIntoView({block:"start", behavior:"smooth"}); }, 700); });
     return {i, m, n:list.length, cover};
   }).filter(Boolean);
+  /* Einträge von Seetagen: Marke an der Stelle, an der das Schiff an diesem Tag mittags laut Fahrplan war */
+  const atSea = new Map();
+  diaryEntries.forEach(e => { if(e.call < 0){ const a = seaLegOf(e.day); if(a >= 0){ const k = a + "|" + e.day; atSea.set(k, (atSea.get(k) || []).concat(e)); } } });
+  atSea.forEach((list, k) => {
+    const a = +k.split("|")[0], day = list[0].day, st = scheduleState(START + (day - 1) * 86400000 + 12 * 3600000);
+    if(st.phase !== "sea") return;
+    const m = L.marker([st.lat, st.lon], {zIndexOffset:480, keyboard:false});
+    m.bindTooltip(`<b>Seetag · Tag ${day}</b><i>${list.length === 1 ? "Tagebuch: " + esc(list[0].title) : list.length + " Tagebuch-Einträge"}</i>`, {className:"port-tip", direction:"top", offset:[0, -58]});
+    m.on("click", () => openSea(a));
+    fpPins.push({i:-1, m, n:list.length, cover:list.slice().reverse().find(e => e.bild) || null});
+  });
   fpPins.forEach(p => fpLayer.addLayer(p.m));
   sizeDiaryPins(true);
 }
@@ -3970,9 +3989,51 @@ function renderDiarySheet(){
     ${list.length ? `<div class="fp-list">${html}</div>` : diary.embed ? `<div class="diary-frame"><iframe src="${esc(diary.embed)}" title="Reisetagebuch auf FindPenguins" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe></div>` : ""}`;
   sheetBody.dataset.i = "diary";
 }
+/* ---------- Seetage: Blatt mit den Tagebuch-Einträgen zwischen zwei Häfen ---------- */
+let seaIdx = -1;                                             /* geöffnete Seestrecke: Index des Hafens davor */
+const seaLegOf = d => CALLS.findIndex((c, i) => i < CALLS.length - 1 && d > c.d2 && d < CALLS[i + 1].d1);
+function renderSeaSheet(a){
+  const from = CALLS[a], to = CALLS[a + 1], d1 = from.d2 + 1, d2 = to.d1 - 1, n = d2 - d1 + 1;
+  const list = diaryAtSea(d1, d2);
+  const leg = LEGS[a], ch = CLOCK_CHANGES.find(x => x.to === a + 1);
+  let html = "", day = 0;
+  list.forEach(e => {
+    if(n > 1 && e.day !== day){ day = e.day; html += `<div class="fp-day">Tag ${e.day} · ${fmtFull(e.day)}</div>`; }
+    html += fpCard(e);
+  });
+  sheetBody.innerHTML = `
+    <nav class="pager" aria-label="Stationen">
+      <button data-go="${a}">${icon("left")}<span><small>Hafen davor</small><b>${esc(short(from.n))}</b></span></button>
+      <button data-go="${a + 1}"><span><small>Hafen danach</small><b>${esc(short(to.n))}</b></span>${icon("right")}</button>
+    </nav>
+    <div class="diary-intro">
+      <span class="label">${n === 1 ? "Seetag" : n + " Seetage"} · Tag ${d1}${d2 > d1 ? "–" + d2 : ""}</span>
+      <h2>${esc(short(from.n))} → ${esc(short(to.n))}</h2>
+      <p>${n === 1 ? fmtFull(d1) : `${fmtDM(d1)} bis ${fmtFull(d2)}`} · rund ${Math.round(leg.nm).toLocaleString("de-DE")} sm${ch ? ` · ${clockText(ch)}` : ""}</p>
+    </div>
+    <div class="fp-list">${list.length
+      ? `<b style="display:block;margin-top:14px;font-size:17px">Was wir auf See erlebt haben</b>${html}`
+      : `<p class="hint">Zu ${n === 1 ? "diesem Seetag" : "diesen Seetagen"} gibt es noch keinen Eintrag im Reisetagebuch.</p>`}</div>`;
+  sheetBody.dataset.i = "sea-" + a;
+  sheetBody.querySelectorAll(".pager button[data-go]").forEach(b => b.addEventListener("click", () => select(+b.dataset.go, true)));
+}
+function openSea(a){
+  if(!(a >= 0 && a < CALLS.length - 1)) return;
+  activeIdx = -1; sheetMode = "sea"; seaIdx = a;
+  renderList(); markLogDays(-1); halo.setStyle({opacity:0}); applyMapTheme();
+  renderSeaSheet(a);
+  showSheet();
+  history.replaceState(null, "", `#seetag-${a}`);
+  /* Karte: auf die Mitte der Seestrecke */
+  const mid = Unterwegs.along(HL, a, .5), p = mid ? [mid.lat, mid.lon] : gcPoint(CALLS[a].lat, CALLS[a].lon, CALLS[a + 1].lat, CALLS[a + 1].lon, .5);
+  map.flyTo(p, Math.max(map.getZoom(), 4), {duration:.9});
+  const row = stopsEl.querySelector(`li.sea[data-sea="${a}"]`);
+  if(row) row.scrollIntoView({block:"nearest"});
+}
+
 function openDiary(focusId){
   if(!diary.url && !diaryEntries.length) return;
-  activeIdx = -1; sheetMode = "diary";
+  activeIdx = -1; sheetMode = "diary"; seaIdx = -1;
   renderList(); markLogDays(-1); halo.setStyle({opacity:0}); applyMapTheme();
   renderDiarySheet();
   showSheet();
@@ -3988,7 +4049,7 @@ el("diaryBtn").addEventListener("click", () => {
 
 function openShip(){
   const fix = livePos(), claim = fix.live || fix.phase !== "pre";
-  activeIdx = -1; sheetMode = "ship";
+  activeIdx = -1; sheetMode = "ship"; seaIdx = -1;
   renderList(); markLogDays(-1); halo.setStyle({opacity:0}); applyMapTheme();
   renderShipSheet();
   showSheet();
@@ -4000,7 +4061,7 @@ shipMarker.on("click", openShip);
 
 function select(i, fly){
   if(i < 0 || i >= CALLS.length) return;
-  activeIdx = i; sheetMode = "port";
+  activeIdx = i; sheetMode = "port"; seaIdx = -1;
   renderList(); markLogDays(i); renderSheet(i);
   showSheet();
   history.replaceState(null, "", `#hafen-${i}`);
@@ -4047,7 +4108,7 @@ function closeSheet(){
   sheet.classList.remove("is-open");
   el("stage").classList.remove("sheet-open");
   setTimeout(() => map.invalidateSize(), 50);
-  activeIdx = -1;
+  activeIdx = -1; seaIdx = -1;
   halo.setStyle({opacity:0});
   applyMapTheme(); markLogDays(-1); renderList();
   history.replaceState(null, "", location.pathname);
@@ -4156,7 +4217,7 @@ el("refreshBtn").addEventListener("click", async () => { if(onboard.on) shareGps
 function refreshView(){
   renderStats(); markToday(); renderNow();
   if(sheet.classList.contains("is-open") && sheetMode === "ship") renderShipSheet();
-  else if(sheet.classList.contains("is-open") && sheetMode === "diary") { /* Einbettung nicht neu laden */ }
+  else if(sheet.classList.contains("is-open") && (sheetMode === "diary" || sheetMode === "sea")) { /* Einbettung nicht neu laden */ }
   else if(sheet.classList.contains("is-open") && activeIdx >= 0){
     /* Sind Tagebuch-Einträge eingebettet, bleibt das Blatt stehen – sonst würden sie beim Lesen neu geladen */
     if(!sheetBody.querySelector(".fp-card")) renderSheet(activeIdx);
@@ -4167,6 +4228,7 @@ function openFromHash(){
   const m = /^#hafen-(\d+)$/.exec(location.hash);
   if(m) select(+m[1], true);
   else if(location.hash === "#schiff") openShip();
+  else if(/^#seetag-\d+$/.test(location.hash)) loadDiaryEntries().then(() => openSea(+location.hash.slice(8)));
   else if(location.hash === "#fotobuch") openBook();
   else if(location.hash === "#unterwegs") loadHighlights().then(openHighlights);
   else if(location.hash === "#besucher"){ el("visitDlg").showModal(); renderVisitorsDialog(); }
@@ -4190,6 +4252,7 @@ setInterval(() => { if(!document.hidden) shareGps(); }, 60000);
 async function refreshDiary(){
   if(!await loadDiaryEntries()) return;
   if(sheet.classList.contains("is-open") && sheetMode === "diary") renderDiarySheet();
+  else if(sheet.classList.contains("is-open") && sheetMode === "sea" && seaIdx >= 0){ renderSeaSheet(seaIdx); renderList(); }
   else if(sheet.classList.contains("is-open") && sheetMode === "port" && activeIdx >= 0) renderDiaryHint(activeIdx);
   else renderList();
 }
