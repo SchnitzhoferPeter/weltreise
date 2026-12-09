@@ -3368,11 +3368,15 @@ function etaFor(fix, idx){
   const nm = distNm(fix.lat, fix.lon, b.lat, b.lon);
   const leg = LEGS.find(l => l.to === idx);
   const planKn = leg && leg.kn ? leg.kn : 16;
-  const moving = isFinite(fix.sog) && fix.sog > 1.5;
+  /* Eine Prognose gibt es nur aus einer echten Meldung (AIS, GPS, von Hand). Ist die Position selbst nur aus dem
+     Fahrplan geschätzt, wäre „erwartet“ ein Rechenartefakt – dann gilt schlicht die geplante Ankunft.
+     Gerechnet wird ab dem Zeitpunkt der Meldung, nicht ab jetzt: Eine Stunden alte Meldung liegt sonst zu spät. */
+  const real = fix.phase === "sea" && fix.live && !fix.stale;
+  const moving = real && isFinite(fix.sog) && fix.sog > 1.5;
   const kn = moving ? fix.sog : planKn;
-  const eta = fix.phase === "port" || fix.phase === "pre" ? (b.arrUtc || null) : Date.now() + (nm / kn) * 3600000;
-  const delta = eta && b.arrUtc ? eta - b.arrUtc : null;
-  return {nm, kn, eta, delta, moving, planKn};
+  const eta = real ? fix.t + (nm / kn) * 3600000 : (b.arrUtc || null);
+  const delta = real && eta && b.arrUtc ? eta - b.arrUtc : null;
+  return {nm, kn, eta, delta, moving, planKn, real};
 }
 function deltaBadge(delta){
   if(delta === null || delta === undefined) return "";
@@ -3447,7 +3451,7 @@ function renderNow(){
   if(nextIdx >= 0 && nextIdx < CALLS.length){
     const b = CALLS[nextIdx], e = etaFor(fix, nextIdx);
     const basis = fix.phase === "sea"
-      ? `gerechnet mit ${num(e.kn, 1)} kn ${e.moving ? "aktueller Fahrt" : "Fahrplanmittel"}`
+      ? (e.real ? `erwartet: gerechnet mit ${num(e.kn, 1)} kn ${e.moving ? "aktueller Fahrt" : "Fahrplanmittel"} ab der letzten Meldung` : "Position aus dem Fahrplan geschätzt, daher keine eigene Prognose")
       : (fix.phase === "pre" ? "Reise noch nicht gestartet" : "Schiff liegt am Kai");
     el("nowNext").innerHTML = `
       <div class="top">
@@ -3456,11 +3460,11 @@ function renderNow(){
           <span class="name">${short(b.n)}, ${b.c.split(" · ")[0]}</span>
           <em>Tag ${b.d1}${b.d2 > b.d1 ? "–" + b.d2 : ""} · noch ${Math.round(e.nm).toLocaleString("de-DE")} sm · dort jetzt ${clockIn(now, b.tz)}</em>
         </div>
-        <div class="cd"><b class="num">${fmtCountdown((b.arrUtc || b.depUtc) - now)}</b><em>bis Ankunft</em></div>
+        <div class="cd"><b class="num">${fmtCountdown(Math.max(0, (e.real ? e.eta : (b.arrUtc || b.depUtc)) - now))}</b><em>${e.real ? "bis zur erwarteten Ankunft" : "bis zur geplanten Ankunft"}</em></div>
       </div>
       <div class="eta-rows">
         <span>Geplant</span><b>${stampIn(b.arrUtc, b.tz)}</b><i class="sp"></i>
-        <span>Erwartet</span><b>${fix.phase === "sea" ? stampIn(e.eta, b.tz) : "laut Plan"}</b>${fix.phase === "sea" ? deltaBadge(e.delta) : '<i class="sp"></i>'}
+        <span>Erwartet</span><b>${e.real ? stampIn(e.eta, b.tz) : "laut Plan"}</b>${e.real ? deltaBadge(e.delta) : '<i class="sp"></i>'}
         <span>In ${HOME.label}</span><b>${stampIn(b.arrUtc, HOME.tz)}</b><i class="sp"></i>
         <div class="eta-note">Ortszeit ${short(b.n)} · ${basis}</div>
       </div>`;
@@ -3653,7 +3657,7 @@ function renderSheet(i){
       <div class="eta-rows">
         <span>Entfernung</span><b>${Math.round(e.nm).toLocaleString("de-DE")} sm</b><i class="sp"></i>
         <span>Geplant</span><b>${stampIn(c.arrUtc, c.tz)}</b><i class="sp"></i>
-        <span>Erwartet</span><b>${fix.phase === "sea" ? stampIn(e.eta, c.tz) : "laut Plan"}</b>${fix.phase === "sea" ? deltaBadge(e.delta) : '<i class="sp"></i>'}
+        <span>Erwartet</span><b>${e.real ? stampIn(e.eta, c.tz) : "laut Plan"}</b>${e.real ? deltaBadge(e.delta) : '<i class="sp"></i>'}
         <div class="eta-note">${fix.live ? SRC_LABEL[fix.src] : "Fahrplan-Schätzung"}${fix.phase === "sea" ? ", " + num(e.kn, 1) + " kn" : ""} · Ortszeit ${short(c.n)}</div>
       </div></div>`;
   }
@@ -3929,9 +3933,9 @@ function renderShipSheet(){
       <div class="eta-rows">
         <span>Entfernung</span><b>${Math.round(e.nm).toLocaleString("de-DE")} sm${fix.phase === "sea" && e.kn ? ` · noch ${fmtCountdown(e.nm / e.kn * 3600000)} Fahrt` : ""}</b><i class="sp"></i>
         <span>Geplant</span><b>${stampIn(b.arrUtc, b.tz)}</b><i class="sp"></i>
-        <span>Erwartet</span><b>${fix.phase === "sea" ? stampIn(e.eta, b.tz) : "laut Plan"}</b>${fix.phase === "sea" ? deltaBadge(e.delta) : '<i class="sp"></i>'}
+        <span>Erwartet</span><b>${e.real ? stampIn(e.eta, b.tz) : "laut Plan"}</b>${e.real ? deltaBadge(e.delta) : '<i class="sp"></i>'}
         <span>In ${HOME.label}</span><b>${stampIn(b.arrUtc, HOME.tz)}</b><i class="sp"></i>
-        <div class="eta-note">Ortszeit ${short(b.n)}${fix.phase === "sea" ? ` · gerechnet mit ${num(e.kn, 1)} kn ${e.moving ? "aktueller Fahrt" : "Fahrplanmittel"}` : ""}</div>
+        <div class="eta-note">Ortszeit ${short(b.n)}${e.real ? ` · gerechnet mit ${num(e.kn, 1)} kn ${e.moving ? "aktueller Fahrt" : "Fahrplanmittel"}` : ""}</div>
       </div></div>`;
   }
 
