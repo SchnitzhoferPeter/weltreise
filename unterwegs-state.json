@@ -45,7 +45,8 @@
    "pass": 1796813132638
   },
   "praia-da-vitoria-new-york-verrazzano-narrows-bridge": {
-   "near": 1796814333126
+   "near": 1796814333126,
+   "pass": 1796816132781
   },
   "praia-da-vitoria-new-york-freiheitsstatue": {
    "near": 1796815532738
@@ -54,6 +55,6 @@
    "near": 1796815832888
   }
  },
- "checked": "2026-12-09T11:30:32.888Z",
+ "checked": "2026-12-09T11:35:32.781Z",
  "basis": "fahrplan"
 }
