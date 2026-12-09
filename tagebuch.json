@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-09T10:40:34.201Z",
+ "checked": "2026-12-09T11:10:34.838Z",
  "error": null,
  "user": "6czwlhrtg05ro",
  "entries": [
@@ -114,6 +114,14 @@
    "ort": "Atlantischer Ozean",
    "fotos": 8,
    "bild": "3qr5xoudi9nap"
+  },
+  {
+   "id": "6b19304f3ed573-23192186",
+   "title": "New York",
+   "date": "2026-12-09",
+   "ort": "den Vereinigten Staaten",
+   "fotos": 5,
+   "bild": "0ixtgohmobpax"
   }
  ]
 }
