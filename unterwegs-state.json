@@ -39,8 +39,11 @@
   "praia-da-vitoria-new-york-untergangsstelle-der-titanic": {
    "near": 1796539198496,
    "pass": 1796566719871
+  },
+  "praia-da-vitoria-new-york-ambrose-ansteuerung-vor-new-york": {
+   "near": 1796811033027
   }
  },
- "checked": "2026-12-09T10:00:32.654Z",
+ "checked": "2026-12-09T10:10:33.027Z",
  "basis": "fahrplan"
 }
