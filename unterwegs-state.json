@@ -61,9 +61,10 @@
    "pass": 1796942215449
   },
   "new-york-fort-lauderdale-kap-hatteras": {
-   "near": 1797014318784
+   "near": 1797014318784,
+   "pass": 1797021480518
   }
  },
- "checked": "2026-12-11T20:03:01.162Z",
+ "checked": "2026-12-11T20:38:00.518Z",
  "basis": "fahrplan"
 }
