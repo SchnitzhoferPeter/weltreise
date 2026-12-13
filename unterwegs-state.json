@@ -1,9 +1,5 @@
 {
  "sent": {
-  "barcelona-lissabon-cabo-espichel": {
-   "near": 1795947192284,
-   "pass": 1795949652699
-  },
   "barcelona-lissabon-tejo-mundung-bugio-und-cascais": {
    "near": 1795951704049,
    "pass": 1795955418565
@@ -69,6 +65,6 @@
    "pass": 1797132848144
   }
  },
- "checked": "2026-12-13T10:50:25.819Z",
+ "checked": "2026-12-13T10:58:30.095Z",
  "basis": "ais"
 }
