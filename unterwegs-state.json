@@ -65,9 +65,10 @@
    "pass": 1797132848144
   },
   "new-york-fort-lauderdale-einfahrt-port-everglades": {
-   "near": 1797161396216
+   "near": 1797161396216,
+   "pass": 1797164104662
   }
  },
- "checked": "2026-12-13T12:10:48.460Z",
+ "checked": "2026-12-13T12:15:04.662Z",
  "basis": "ais"
 }
