@@ -1,7 +1,7 @@
 {
-  "checked": "2026-12-13T23:24:44.858Z",
+  "checked": "2026-12-13T23:33:43.841Z",
   "received": false,
-  "listenedSeconds": 1,
-  "error": "Verbindung geschlossen (Code 1006)",
+  "listenedSeconds": 240,
+  "error": null,
   "mmsi": "247282900"
 }
