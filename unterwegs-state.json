@@ -1,13 +1,5 @@
 {
  "sent": {
-  "barcelona-lissabon-torre-de-belem-und-entdeckerdenkmal": {
-   "near": 1795953582773,
-   "pass": 1795957057414
-  },
-  "barcelona-lissabon-ponte-25-de-abril-und-cristo-rei": {
-   "near": 1795953901630,
-   "pass": 1795957057414
-  },
   "lissabon-ponta-delgada-ponte-25-de-abril-bei-nacht": {
    "near": 1795984227271,
    "pass": 1795986182442
@@ -65,6 +57,6 @@
    "pass": 1797164104662
   }
  },
- "checked": "2026-12-13T12:44:57.448Z",
+ "checked": "2026-12-13T12:59:58.214Z",
  "basis": "ais"
 }
