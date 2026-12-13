@@ -1,9 +1,5 @@
 {
  "sent": {
-  "barcelona-lissabon-tejo-mundung-bugio-und-cascais": {
-   "near": 1795951704049,
-   "pass": 1795955418565
-  },
   "barcelona-lissabon-torre-de-belem-und-entdeckerdenkmal": {
    "near": 1795953582773,
    "pass": 1795957057414
@@ -69,6 +65,6 @@
    "pass": 1797164104662
   }
  },
- "checked": "2026-12-13T12:23:29.558Z",
+ "checked": "2026-12-13T12:30:34.778Z",
  "basis": "ais"
 }
