@@ -1,9 +1,5 @@
 {
  "sent": {
-  "lissabon-ponta-delgada-ponte-25-de-abril-bei-nacht": {
-   "near": 1795984227271,
-   "pass": 1795986182442
-  },
   "lissabon-ponta-delgada-sao-miguel-vila-franca-do-campo": {
    "near": 1796195628231,
    "pass": 1796196769077
@@ -57,6 +53,6 @@
    "pass": 1797164104662
   }
  },
- "checked": "2026-12-13T20:44:19.014Z",
+ "checked": "2026-12-13T21:03:47.091Z",
  "basis": "ais"
 }
