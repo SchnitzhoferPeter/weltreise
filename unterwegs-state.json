@@ -59,8 +59,11 @@
   "fort-lauderdale-half-moon-cay-eleuthera": {
    "near": 1797323704254,
    "pass": 1797328204139
+  },
+  "half-moon-cay-panamakanal-cat-island": {
+   "near": 1797375965545
   }
  },
- "checked": "2026-12-15T23:01:05.626Z",
+ "checked": "2026-12-15T23:06:05.545Z",
  "basis": "fahrplan"
 }
