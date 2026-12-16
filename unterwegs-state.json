@@ -1,9 +1,5 @@
 {
  "sent": {
-  "lissabon-ponta-delgada-sao-miguel-vila-franca-do-campo": {
-   "near": 1796195628231,
-   "pass": 1796196769077
-  },
   "ponta-delgada-praia-da-vitoria-ponta-da-ferraria-und-sete-cidades": {
    "near": 1796239992078,
    "pass": 1796242018764
@@ -69,6 +65,6 @@
    "pass": 1797399626251
   }
  },
- "checked": "2026-12-16T07:00:25.506Z",
+ "checked": "2026-12-16T07:35:25.878Z",
  "basis": "fahrplan"
 }
