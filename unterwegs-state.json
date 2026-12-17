@@ -67,8 +67,11 @@
   "half-moon-cay-panamakanal-windward-passage-punta-de-maisi": {
    "near": 1797451422354,
    "pass": 1797460422603
+  },
+  "half-moon-cay-panamakanal-navassa": {
+   "near": 1797489147617
   }
  },
- "checked": "2026-12-17T06:02:28.071Z",
+ "checked": "2026-12-17T06:32:27.617Z",
  "basis": "fahrplan"
 }
