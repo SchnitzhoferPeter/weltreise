@@ -1,9 +1,5 @@
 {
  "sent": {
-  "ponta-delgada-praia-da-vitoria-ilheus-das-cabras-und-monte-brasil": {
-   "near": 1796282186895,
-   "pass": 1796285187137
-  },
   "praia-da-vitoria-new-york-pico-sao-jorge-und-graciosa": {
    "near": 1796330557070,
    "pass": 1796333592471
@@ -72,6 +68,6 @@
    "near": 1797489147617
   }
  },
- "checked": "2026-12-17T08:02:27.325Z",
+ "checked": "2026-12-17T08:07:27.956Z",
  "basis": "fahrplan"
 }
