@@ -1,9 +1,5 @@
 {
  "sent": {
-  "praia-da-vitoria-new-york-pico-sao-jorge-und-graciosa": {
-   "near": 1796330557070,
-   "pass": 1796333592471
-  },
   "praia-da-vitoria-new-york-untergangsstelle-der-titanic": {
    "near": 1796539198496,
    "pass": 1796566719871
@@ -69,6 +65,6 @@
    "pass": 1797496647910
   }
  },
- "checked": "2026-12-17T21:25:36.740Z",
+ "checked": "2026-12-17T21:35:36.791Z",
  "basis": "fahrplan"
 }
