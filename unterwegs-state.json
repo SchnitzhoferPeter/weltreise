@@ -83,8 +83,11 @@
   "panamakanal-barro-colorado": {
    "near": 1797698524280,
    "pass": 1797700324071
+  },
+  "panamakanal-gamboa-und-rio-chagres": {
+   "near": 1797705424120
   }
  },
- "checked": "2026-12-19T18:02:03.414Z",
+ "checked": "2026-12-19T18:37:04.120Z",
  "basis": "fahrplan"
 }
