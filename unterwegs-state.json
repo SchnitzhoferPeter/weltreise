@@ -89,12 +89,13 @@
    "pass": 1797707223954
   },
   "panamakanal-culebra-cut": {
-   "near": 1797709323618
+   "near": 1797709323618,
+   "pass": 1797711124196
   },
   "panamakanal-puente-centenario": {
    "near": 1797710823433
   }
  },
- "checked": "2026-12-19T20:07:03.433Z",
+ "checked": "2026-12-19T20:12:04.196Z",
  "basis": "fahrplan"
 }
