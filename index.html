@@ -761,6 +761,7 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
     </div>
     <div class="now-foot" id="nowFoot"></div>
     <div class="call-hint" id="callHint" hidden></div>
+    <div class="call-hint night" id="clockNote" hidden></div>
     <div class="now-actions">
       <a class="chip" id="vfLink" href="https://www.vesselfinder.com/vessels/details/9398917" target="_blank" rel="noopener">VesselFinder</a>
       <a class="chip" id="mtLink" href="https://www.marinetraffic.com/en/ais/details/ships/imo:9398917" target="_blank" rel="noopener">MarineTraffic</a>
@@ -870,6 +871,35 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="unterwegs.js"></script>
 <script>
+/* =======================================================================
+   0 · Richtige Uhrzeit, auch wenn die Uhr des Geräts falsch geht
+   An Bord wird das Handy oft von Hand auf Bordzeit gestellt, ohne die Zeitzone zu ändern. Dann geht seine Weltzeit
+   um Stunden falsch, und alles, was die Seite rechnet, verschiebt sich mit: Bordzeit, Countdowns, „heute“.
+   Deshalb fragt die Seite die Uhrzeit beim Server ab (Kopfzeile Date der eigenen Adresse) und rechnet mit der
+   Abweichung weiter. Date.now() liefert ab hier die berichtigte Zeit; deviceNow() bleibt die rohe Gerätezeit.
+   ===================================================================== */
+const deviceNow = Date.now.bind(Date);
+let clockSkew = (() => { try{ const v = +localStorage.getItem("weltreise.skew"); return isFinite(v) && Math.abs(v) >= 120000 ? v : 0; }catch(e){ return 0; } })();
+Date.now = () => deviceNow() + clockSkew;
+async function measureClock(){
+  if(!location.protocol.startsWith("http")) return false;
+  try{
+    const t0 = deviceNow();
+    const r = await fetch(location.pathname + "?zeit=" + t0, {method:"HEAD", cache:"no-store"});
+    const t1 = deviceNow(), server = Date.parse(r.headers.get("date") || "");
+    if(!r.ok || !isFinite(server) || t1 - t0 > 20000) return false;
+    /* Date hat Sekundenauflösung: im Mittel eine halbe Sekunde dazu; Abweichungen unter zwei Minuten gelten als richtig */
+    let skew = server + 500 - (t0 + t1) / 2;
+    if(Math.abs(skew) < 120000) skew = 0;
+    const changed = Math.abs(skew - clockSkew) > 30000;
+    if(changed){
+      clockSkew = skew;
+      try{ localStorage.setItem("weltreise.skew", String(Math.round(skew))); }catch(e){}
+    }
+    return changed;
+  }catch(e){ return false; }
+}
+
 /* =======================================================================
    1 · Konfiguration und Reisedaten
    ===================================================================== */
@@ -3508,6 +3538,14 @@ function renderNow(){
     ? `${Math.round(doneNm).toLocaleString("de-DE")} von ${Math.round(TOTAL_NM).toLocaleString("de-DE")} sm gefahren · ${Math.round(kmFromHome(fix.lat, fix.lon)).toLocaleString("de-DE")} km von ${HOME.label} entfernt${FAR ? ` (weitester Punkt ${Math.round(FAR.km).toLocaleString("de-DE")} km, Tag ${dayNoOf(FAR.t)})` : ""} · <em id="shipWind" style="font-style:normal">Wind …</em> · <em id="shipSea" style="font-style:normal">Seegang …</em>`
     : `Gesamtstrecke ${Math.round(TOTAL_NM).toLocaleString("de-DE")} sm über ${PORTS.length} Anläufe in ${countries.size} Ländern`;
 
+  /* Hinweis, wenn die Uhr des Geräts falsch geht */
+  const cn = el("clockNote");
+  cn.hidden = !clockSkew;
+  if(clockSkew){
+    const dev = deviceNow(), off = -new Date(dev).getTimezoneOffset();
+    cn.innerHTML = `<b>Die Uhr dieses Geräts geht ${fmtCountdown(Math.abs(clockSkew))} ${clockSkew > 0 ? "nach" : "vor"}.</b> Es zeigt ${clockIn(dev, off)} in der Zeitzone ${zoneTag(dev, off)} – vermutlich von Hand auf Bordzeit gestellt, ohne die Zeitzone zu ändern. Die App rechnet mit der richtigen Zeit; die Bordzeit oben stimmt.`;
+  }
+
   /* Anruf-Fenster */
   const hint = el("callHint");
   if(fix.phase === "pre" || fix.phase === "done"){
@@ -4410,6 +4448,7 @@ function openFromHash(){
 applyMapTheme();
 if(/^#ais=/.test(location.hash)) history.replaceState(null, "", location.pathname);   /* alte Einladungslinks */
 renderList(); markToday(); renderNow(); renderWarnBox();
+measureClock().then(changed => { if(changed) refreshView(); });
 Promise.all([loadFilePosition(), loadSharedExcursions(), loadSyncConfig(), loadDiaryConfig(), loadImages(), loadRates(), loadHighlights(), loadDiaryEntries()]).then(async () => {
   refreshView(); refreshWarnings(); pushResume();
   loadGpsPos().then(() => { refreshView(); renderGpsBox(); shareGps(); });
@@ -4478,7 +4517,8 @@ async function checkVersion(){
 }
 el("reloadBtn").addEventListener("click", reloadApp);
 checkVersion();
-document.addEventListener("visibilitychange", () => { if(!document.hidden) checkVersion(); });
+document.addEventListener("visibilitychange", () => { if(!document.hidden){ checkVersion(); measureClock().then(changed => { if(changed) refreshView(); }); } });
+setInterval(() => { if(!document.hidden) measureClock().then(changed => { if(changed) refreshView(); }); }, 30 * 60000);
 setInterval(() => { if(!document.hidden) checkVersion(); }, 30 * 60000);
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js").catch(() => {});
