@@ -95,8 +95,11 @@
   "panamakanal-puente-centenario": {
    "near": 1797710823433,
    "pass": 1797712597381
+  },
+  "panamakanal-pedro-miguel-schleuse": {
+   "near": 1797712898052
   }
  },
- "checked": "2026-12-19T20:36:37.381Z",
+ "checked": "2026-12-19T20:41:38.052Z",
  "basis": "fahrplan"
 }
