@@ -69,12 +69,14 @@
    "pass": 1797630994219
   },
   "panamakanal-gatun-schleusen": {
-   "near": 1797683556467
+   "near": 1797683556467,
+   "pass": 1797683937225
   },
   "panamakanal-puente-atlantico": {
-   "near": 1797683556467
+   "near": 1797683556467,
+   "pass": 1797683937225
   }
  },
- "checked": "2026-12-19T12:33:48.515Z",
+ "checked": "2026-12-19T12:38:57.225Z",
  "basis": "ais"
 }
