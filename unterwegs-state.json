@@ -105,9 +105,10 @@
    "pass": 1797718297488
   },
   "panamakanal-puente-de-las-americas": {
-   "near": 1797721297614
+   "near": 1797721297614,
+   "pass": 1797723098014
   }
  },
- "checked": "2026-12-19T23:01:37.614Z",
+ "checked": "2026-12-19T23:31:38.014Z",
  "basis": "fahrplan"
 }
