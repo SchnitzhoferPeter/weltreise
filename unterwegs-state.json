@@ -101,9 +101,10 @@
    "pass": 1797714698014
   },
   "panamakanal-miraflores-schleusen": {
-   "near": 1797716497886
+   "near": 1797716497886,
+   "pass": 1797718297488
   }
  },
- "checked": "2026-12-19T22:01:37.968Z",
+ "checked": "2026-12-19T22:11:37.488Z",
  "basis": "fahrplan"
 }
