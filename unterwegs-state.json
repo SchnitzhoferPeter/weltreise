@@ -79,8 +79,11 @@
   "panamakanal-gatunsee": {
    "near": 1797688837997,
    "pass": 1797696423474
+  },
+  "panamakanal-barro-colorado": {
+   "near": 1797698524280
   }
  },
- "checked": "2026-12-19T16:07:03.474Z",
+ "checked": "2026-12-19T16:42:04.280Z",
  "basis": "fahrplan"
 }
