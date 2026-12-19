@@ -87,8 +87,11 @@
   "panamakanal-gamboa-und-rio-chagres": {
    "near": 1797705424120,
    "pass": 1797707223954
+  },
+  "panamakanal-culebra-cut": {
+   "near": 1797709323618
   }
  },
- "checked": "2026-12-19T19:07:03.954Z",
+ "checked": "2026-12-19T19:42:03.618Z",
  "basis": "fahrplan"
 }
