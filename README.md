@@ -20,6 +20,9 @@ Der Entwurf liegt als Design-Canvas vor: https://claude.ai/code/artifact/2898c28
 - Bordzeit laut Fahrplan: im Hafen die Ortszeit, auf See die Zeit des letzten Hafens, in Schritten von einer Stunde
   auf die des nächsten umgestellt (gleichmäßig auf die Nächte der Etappe verteilt, der letzte Schritt in der Nacht vor
   der Ankunft). Die tatsächliche Nacht nennt das Bordprogramm; die angenommenen Nächte stehen unter „Zeitumstellungen“
+- Richtige Uhrzeit auch bei falsch gestellter Geräteuhr: An Bord wird das Handy oft von Hand auf Bordzeit gestellt, ohne
+  die Zeitzone zu ändern; dann geht seine Weltzeit um Stunden falsch. Die Seite holt die Uhrzeit deshalb vom Server
+  (Kopfzeile `Date`), rechnet ab zwei Minuten Abweichung damit weiter und sagt es in der Bordkarte
 - Position, Fahrt über Grund, Kurs, Wetter am Schiff, Seegang und Wassertemperatur
   (mit Einordnung: badewarm, angenehm, frisch, kalt)
 - Nächster Hafen mit geplanter Ankunft, Distanz in Seemeilen und **erwarteter Ankunft**
