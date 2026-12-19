@@ -67,8 +67,14 @@
   "half-moon-cay-panamakanal-ansteuerung-colon": {
    "near": 1797629834336,
    "pass": 1797630994219
+  },
+  "panamakanal-gatun-schleusen": {
+   "near": 1797683556467
+  },
+  "panamakanal-puente-atlantico": {
+   "near": 1797683556467
   }
  },
- "checked": "2026-12-19T12:27:36.555Z",
+ "checked": "2026-12-19T12:32:36.467Z",
  "basis": "ais"
 }
