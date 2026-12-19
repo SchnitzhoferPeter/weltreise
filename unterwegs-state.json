@@ -103,8 +103,11 @@
   "panamakanal-miraflores-schleusen": {
    "near": 1797716497886,
    "pass": 1797718297488
+  },
+  "panamakanal-puente-de-las-americas": {
+   "near": 1797721297614
   }
  },
- "checked": "2026-12-19T22:46:37.683Z",
+ "checked": "2026-12-19T23:01:37.614Z",
  "basis": "fahrplan"
 }
