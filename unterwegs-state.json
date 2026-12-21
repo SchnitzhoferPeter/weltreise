@@ -117,9 +117,10 @@
    "pass": 1797850402284
   },
   "panama-stadt-puntarenas-isla-coiba": {
-   "near": 1797857603221
+   "near": 1797857603221,
+   "pass": 1797868080505
   }
  },
- "checked": "2026-12-21T15:38:00.796Z",
- "basis": "gps"
+ "checked": "2026-12-21T15:48:00.505Z",
+ "basis": "fahrplan"
 }
