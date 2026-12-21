@@ -115,8 +115,11 @@
   "panama-stadt-puntarenas-punta-mariato": {
    "near": 1797844402450,
    "pass": 1797850402284
+  },
+  "panama-stadt-puntarenas-isla-coiba": {
+   "near": 1797857603221
   }
  },
- "checked": "2026-12-21T12:38:22.603Z",
+ "checked": "2026-12-21T12:53:23.221Z",
  "basis": "fahrplan"
 }
