@@ -121,9 +121,10 @@
    "pass": 1797868080505
   },
   "panama-stadt-puntarenas-halbinsel-osa-und-isla-del-cano": {
-   "near": 1797901918826
+   "near": 1797901918826,
+   "pass": 1797909418989
   }
  },
- "checked": "2026-12-22T03:01:58.504Z",
+ "checked": "2026-12-22T03:16:58.989Z",
  "basis": "fahrplan"
 }
