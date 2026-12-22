@@ -119,8 +119,11 @@
   "panama-stadt-puntarenas-isla-coiba": {
    "near": 1797857603221,
    "pass": 1797868080505
+  },
+  "panama-stadt-puntarenas-halbinsel-osa-und-isla-del-cano": {
+   "near": 1797901918826
   }
  },
- "checked": "2026-12-22T01:01:59.068Z",
+ "checked": "2026-12-22T01:11:58.826Z",
  "basis": "fahrplan"
 }
