@@ -127,8 +127,11 @@
   "panama-stadt-puntarenas-golf-von-nicoya": {
    "near": 1797934287504,
    "pass": 1797937287456
+  },
+  "puntarenas-puerto-quetzal-cabo-blanco": {
+   "near": 1797995397696
   }
  },
- "checked": "2026-12-23T03:00:27.790Z",
+ "checked": "2026-12-23T03:09:57.696Z",
  "basis": "fahrplan"
 }
