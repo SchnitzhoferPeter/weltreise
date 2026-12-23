@@ -1,9 +1,5 @@
 {
  "sent": {
-  "praia-da-vitoria-new-york-freiheitsstatue": {
-   "near": 1796815532738,
-   "pass": 1796817332471
-  },
   "praia-da-vitoria-new-york-skyline-von-manhattan": {
    "near": 1796815832888,
    "pass": 1796817632326
@@ -125,6 +121,6 @@
    "pass": 1797999898150
   }
  },
- "checked": "2026-12-23T11:39:23.951Z",
+ "checked": "2026-12-23T11:59:23.395Z",
  "basis": "fahrplan"
 }
