@@ -1,9 +1,5 @@
 {
  "sent": {
-  "praia-da-vitoria-new-york-skyline-von-manhattan": {
-   "near": 1796815832888,
-   "pass": 1796817632326
-  },
   "new-york-fort-lauderdale-verrazzano-narrows-bridge": {
    "near": 1796941970262,
    "pass": 1796942215449
@@ -121,6 +117,6 @@
    "pass": 1797999898150
   }
  },
- "checked": "2026-12-23T11:59:23.395Z",
+ "checked": "2026-12-23T12:04:23.962Z",
  "basis": "fahrplan"
 }
