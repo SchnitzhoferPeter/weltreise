@@ -1,9 +1,5 @@
 {
  "sent": {
-  "new-york-fort-lauderdale-verrazzano-narrows-bridge": {
-   "near": 1796941970262,
-   "pass": 1796942215449
-  },
   "new-york-fort-lauderdale-kap-hatteras": {
    "near": 1797014318784,
    "pass": 1797021480518
@@ -124,6 +120,6 @@
    "pass": 1798115849490
   }
  },
- "checked": "2026-12-24T22:36:26.652Z",
+ "checked": "2026-12-24T22:41:26.428Z",
  "basis": "fahrplan"
 }
