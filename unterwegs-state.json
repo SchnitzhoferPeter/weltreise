@@ -115,8 +115,11 @@
   "puntarenas-puerto-quetzal-cabo-blanco": {
    "near": 1797995397696,
    "pass": 1797999898150
+  },
+  "puntarenas-puerto-quetzal-vulkane-von-el-salvador": {
+   "pass": 1798079293453
   }
  },
- "checked": "2026-12-24T02:03:14.049Z",
- "basis": "fahrplan"
+ "checked": "2026-12-24T02:28:13.453Z",
+ "basis": "gps"
 }
