@@ -1,9 +1,5 @@
 {
  "sent": {
-  "new-york-fort-lauderdale-kap-hatteras": {
-   "near": 1797014318784,
-   "pass": 1797021480518
-  },
   "new-york-fort-lauderdale-cape-canaveral": {
    "near": 1797125681644,
    "pass": 1797132848144
@@ -124,6 +120,6 @@
    "pass": 1798218902498
   }
  },
- "checked": "2026-12-25T20:03:44.456Z",
- "basis": "gps"
+ "checked": "2026-12-25T20:38:45.201Z",
+ "basis": "fahrplan"
 }
