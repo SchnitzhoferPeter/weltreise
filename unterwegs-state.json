@@ -118,8 +118,11 @@
   "puerto-quetzal-puerto-vallarta-golf-von-tehuantepec": {
    "near": 1798206002605,
    "pass": 1798218902498
+  },
+  "puerto-quetzal-puerto-vallarta-acapulco": {
+   "near": 1798279066966
   }
  },
- "checked": "2026-12-26T09:37:47.078Z",
+ "checked": "2026-12-26T09:57:46.966Z",
  "basis": "fahrplan"
 }
