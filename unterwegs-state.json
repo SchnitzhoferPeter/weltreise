@@ -1,9 +1,5 @@
 {
  "sent": {
-  "new-york-fort-lauderdale-cape-canaveral": {
-   "near": 1797125681644,
-   "pass": 1797132848144
-  },
   "new-york-fort-lauderdale-einfahrt-port-everglades": {
    "near": 1797161396216,
    "pass": 1797164104662
@@ -124,6 +120,6 @@
    "pass": 1798284447426
   }
  },
- "checked": "2026-12-27T03:10:50.576Z",
+ "checked": "2026-12-27T03:35:50.330Z",
  "basis": "fahrplan"
 }
