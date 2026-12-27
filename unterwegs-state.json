@@ -120,9 +120,10 @@
    "pass": 1798284447426
   },
   "puerto-quetzal-puerto-vallarta-cabo-corrientes": {
-   "near": 1798366825246
+   "near": 1798366825246,
+   "pass": 1798370125031
   }
  },
- "checked": "2026-12-27T11:00:24.788Z",
+ "checked": "2026-12-27T11:15:25.031Z",
  "basis": "fahrplan"
 }
