@@ -122,8 +122,11 @@
   "puerto-quetzal-puerto-vallarta-bahia-de-banderas-buckelwale": {
    "near": 1798372224544,
    "pass": 1798374615356
+  },
+  "puerto-vallarta-cabo-san-lucas-islas-marietas": {
+   "near": 1798412972247
   }
  },
- "checked": "2026-12-27T23:04:31.396Z",
- "basis": "gps"
+ "checked": "2026-12-27T23:09:32.247Z",
+ "basis": "fahrplan"
 }
