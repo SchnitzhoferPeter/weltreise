@@ -1,9 +1,5 @@
 {
  "sent": {
-  "new-york-fort-lauderdale-einfahrt-port-everglades": {
-   "near": 1797161396216,
-   "pass": 1797164104662
-  },
   "fort-lauderdale-half-moon-cay-great-isaac-und-die-bahama-bank": {
    "near": 1797291983782,
    "pass": 1797295583991
@@ -127,6 +123,6 @@
    "near": 1798372224544
   }
  },
- "checked": "2026-12-27T12:00:24.477Z",
+ "checked": "2026-12-27T12:15:24.640Z",
  "basis": "fahrplan"
 }
