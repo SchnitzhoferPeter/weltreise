@@ -122,8 +122,11 @@
   "puerto-quetzal-puerto-vallarta-cabo-corrientes": {
    "near": 1798366825246,
    "pass": 1798370125031
+  },
+  "puerto-quetzal-puerto-vallarta-bahia-de-banderas-buckelwale": {
+   "near": 1798372224544
   }
  },
- "checked": "2026-12-27T11:15:25.031Z",
+ "checked": "2026-12-27T11:50:24.544Z",
  "basis": "fahrplan"
 }
