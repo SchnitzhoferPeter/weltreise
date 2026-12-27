@@ -118,8 +118,11 @@
   "puerto-quetzal-puerto-vallarta-acapulco": {
    "near": 1798279066966,
    "pass": 1798284447426
+  },
+  "puerto-quetzal-puerto-vallarta-cabo-corrientes": {
+   "near": 1798366825246
   }
  },
- "checked": "2026-12-27T10:00:24.463Z",
+ "checked": "2026-12-27T10:20:25.246Z",
  "basis": "fahrplan"
 }
