@@ -128,9 +128,10 @@
    "pass": 1798413271515
   },
   "puerto-vallarta-cabo-san-lucas-islas-marias": {
-   "near": 1798420772236
+   "near": 1798420772236,
+   "pass": 1798427071605
   }
  },
- "checked": "2026-12-28T02:39:31.842Z",
+ "checked": "2026-12-28T03:04:31.605Z",
  "basis": "fahrplan"
 }
