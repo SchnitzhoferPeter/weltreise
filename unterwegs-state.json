@@ -134,8 +134,11 @@
   "puerto-vallarta-cabo-san-lucas-el-arco-am-land-s-end": {
    "near": 1798471733895,
    "pass": 1798473534177
+  },
+  "cabo-san-lucas-san-diego-cabo-falso": {
+   "near": 1798497802030
   }
  },
- "checked": "2026-12-28T22:23:21.561Z",
+ "checked": "2026-12-28T22:43:22.030Z",
  "basis": "fahrplan"
 }
