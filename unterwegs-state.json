@@ -130,8 +130,11 @@
   "puerto-vallarta-cabo-san-lucas-islas-marias": {
    "near": 1798420772236,
    "pass": 1798427071605
+  },
+  "puerto-vallarta-cabo-san-lucas-el-arco-am-land-s-end": {
+   "near": 1798471733895
   }
  },
- "checked": "2026-12-28T15:03:54.212Z",
- "basis": "gps"
+ "checked": "2026-12-28T15:28:53.895Z",
+ "basis": "fahrplan"
 }
