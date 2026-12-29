@@ -134,8 +134,11 @@
   "cabo-san-lucas-san-diego-bahia-magdalena": {
    "near": 1798526575106,
    "pass": 1798532874317
+  },
+  "cabo-san-lucas-san-diego-isla-cedros": {
+   "pass": 1798581713078
   }
  },
- "checked": "2026-12-29T21:36:52.847Z",
- "basis": "fahrplan"
+ "checked": "2026-12-29T22:01:53.078Z",
+ "basis": "gps"
 }
