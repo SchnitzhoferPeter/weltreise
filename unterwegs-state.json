@@ -1,9 +1,5 @@
 {
  "sent": {
-  "fort-lauderdale-half-moon-cay-great-isaac-und-die-bahama-bank": {
-   "near": 1797291983782,
-   "pass": 1797295583991
-  },
   "fort-lauderdale-half-moon-cay-eleuthera": {
    "near": 1797323704254,
    "pass": 1797328204139
@@ -140,6 +136,6 @@
    "pass": 1798499601512
   }
  },
- "checked": "2026-12-29T00:38:21.873Z",
+ "checked": "2026-12-29T00:48:21.861Z",
  "basis": "fahrplan"
 }
