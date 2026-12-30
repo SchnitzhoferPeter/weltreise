@@ -1,9 +1,5 @@
 {
  "sent": {
-  "half-moon-cay-panamakanal-crooked-island-passage": {
-   "near": 1797407725977,
-   "pass": 1797413086849
-  },
   "half-moon-cay-panamakanal-windward-passage-punta-de-maisi": {
    "near": 1797451422354,
    "pass": 1797460422603
@@ -131,6 +127,6 @@
    "pass": 1798581713078
   }
  },
- "checked": "2026-12-30T09:00:20.495Z",
+ "checked": "2026-12-30T09:25:20.474Z",
  "basis": "fahrplan"
 }
