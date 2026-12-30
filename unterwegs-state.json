@@ -129,8 +129,11 @@
   "cabo-san-lucas-san-diego-islas-coronado": {
    "near": 1798642306808,
    "pass": 1798644706420
+  },
+  "cabo-san-lucas-san-diego-point-loma-und-bucht-von-san-diego": {
+   "near": 1798645606921
   }
  },
- "checked": "2026-12-30T15:31:46.420Z",
+ "checked": "2026-12-30T15:46:46.921Z",
  "basis": "gps"
 }
