@@ -125,8 +125,11 @@
   },
   "cabo-san-lucas-san-diego-isla-cedros": {
    "pass": 1798581713078
+  },
+  "cabo-san-lucas-san-diego-islas-coronado": {
+   "near": 1798642306808
   }
  },
- "checked": "2026-12-30T14:36:46.722Z",
- "basis": "fahrplan"
+ "checked": "2026-12-30T14:51:46.808Z",
+ "basis": "gps"
 }
