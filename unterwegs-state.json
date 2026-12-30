@@ -1,9 +1,5 @@
 {
  "sent": {
-  "half-moon-cay-panamakanal-cat-island": {
-   "near": 1797375965545,
-   "pass": 1797382265533
-  },
   "half-moon-cay-panamakanal-wendekreis-des-krebses": {
    "near": 1797397225448,
    "pass": 1797399626251
@@ -139,6 +135,6 @@
    "pass": 1798581713078
   }
  },
- "checked": "2026-12-30T00:36:25.153Z",
+ "checked": "2026-12-30T00:51:24.835Z",
  "basis": "gps"
 }
