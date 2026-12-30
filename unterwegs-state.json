@@ -1,9 +1,5 @@
 {
  "sent": {
-  "half-moon-cay-panamakanal-wendekreis-des-krebses": {
-   "near": 1797397225448,
-   "pass": 1797399626251
-  },
   "half-moon-cay-panamakanal-crooked-island-passage": {
    "near": 1797407725977,
    "pass": 1797413086849
@@ -135,6 +131,6 @@
    "pass": 1798581713078
   }
  },
- "checked": "2026-12-30T05:35:53.846Z",
+ "checked": "2026-12-30T05:40:54.127Z",
  "basis": "fahrplan"
 }
