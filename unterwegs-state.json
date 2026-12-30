@@ -127,9 +127,10 @@
    "pass": 1798581713078
   },
   "cabo-san-lucas-san-diego-islas-coronado": {
-   "near": 1798642306808
+   "near": 1798642306808,
+   "pass": 1798644706420
   }
  },
- "checked": "2026-12-30T15:01:46.905Z",
+ "checked": "2026-12-30T15:31:46.420Z",
  "basis": "gps"
 }
