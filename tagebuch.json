@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-31T16:35:39.779Z",
+ "checked": "2026-12-31T17:35:39.417Z",
  "error": null,
  "user": "6czwlhrtg05ro",
  "entries": [
@@ -234,6 +234,14 @@
    "ort": "den Vereinigten Staaten",
    "fotos": 36,
    "bild": "1w5wmyt4bgqy3"
+  },
+  {
+   "id": "6b368c7d2269e5-17632009",
+   "title": "Los Angeles",
+   "date": "2026-12-31",
+   "ort": "den Vereinigten Staaten",
+   "fotos": 0,
+   "bild": ""
   }
  ]
 }
