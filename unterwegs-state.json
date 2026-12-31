@@ -129,8 +129,11 @@
   "san-diego-los-angeles-santa-catalina-island": {
    "near": 1798712972460,
    "pass": 1798722872447
+  },
+  "san-diego-los-angeles-hafeneinfahrt-los-angeles": {
+   "near": 1798730372508
   }
  },
- "checked": "2026-12-31T15:04:32.906Z",
+ "checked": "2026-12-31T15:19:32.508Z",
  "basis": "fahrplan"
 }
