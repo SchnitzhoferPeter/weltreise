@@ -125,8 +125,11 @@
   "cabo-san-lucas-san-diego-point-loma-und-bucht-von-san-diego": {
    "near": 1798645606921,
    "pass": 1798652806442
+  },
+  "san-diego-los-angeles-santa-catalina-island": {
+   "near": 1798712972460
   }
  },
- "checked": "2026-12-31T10:24:32.967Z",
+ "checked": "2026-12-31T10:29:32.460Z",
  "basis": "fahrplan"
 }
