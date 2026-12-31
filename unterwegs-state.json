@@ -131,9 +131,10 @@
    "pass": 1798722872447
   },
   "san-diego-los-angeles-hafeneinfahrt-los-angeles": {
-   "near": 1798730372508
+   "near": 1798730372508,
+   "pass": 1798731936779
   }
  },
- "checked": "2026-12-31T15:35:36.746Z",
+ "checked": "2026-12-31T15:45:36.779Z",
  "basis": "fahrplan"
 }
