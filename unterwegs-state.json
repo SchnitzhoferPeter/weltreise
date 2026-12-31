@@ -127,9 +127,10 @@
    "pass": 1798652806442
   },
   "san-diego-los-angeles-santa-catalina-island": {
-   "near": 1798712972460
+   "near": 1798712972460,
+   "pass": 1798722872447
   }
  },
- "checked": "2026-12-31T13:04:33.000Z",
+ "checked": "2026-12-31T13:14:32.447Z",
  "basis": "fahrplan"
 }
