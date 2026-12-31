@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-31T02:33:28.670Z",
+ "checked": "2026-12-31T03:03:29.277Z",
  "error": null,
  "user": "6czwlhrtg05ro",
  "entries": [
@@ -226,6 +226,14 @@
    "ort": "Mexiko",
    "fotos": 22,
    "bild": "9zkykrl4c4su0"
+  },
+  {
+   "id": "6b35c19b75f4c1-11306679",
+   "title": "San Diego",
+   "date": "2026-12-30",
+   "ort": "den Vereinigten Staaten",
+   "fotos": 30,
+   "bild": "1w5wmyt4bgqy3"
   }
  ]
 }
