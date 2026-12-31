@@ -1,9 +1,5 @@
 {
  "sent": {
-  "half-moon-cay-panamakanal-navassa": {
-   "near": 1797489147617,
-   "pass": 1797496647910
-  },
   "half-moon-cay-panamakanal-ansteuerung-colon": {
    "near": 1797629834336,
    "pass": 1797630994219
@@ -131,6 +127,6 @@
    "pass": 1798652806442
   }
  },
- "checked": "2026-12-31T08:03:51.751Z",
+ "checked": "2026-12-31T08:38:51.576Z",
  "basis": "fahrplan"
 }
