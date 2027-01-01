@@ -1,9 +1,5 @@
 {
  "sent": {
-  "half-moon-cay-panamakanal-ansteuerung-colon": {
-   "near": 1797629834336,
-   "pass": 1797630994219
-  },
   "panamakanal-gatun-schleusen": {
    "near": 1797683556467,
    "pass": 1797683937225
@@ -135,6 +131,6 @@
    "pass": 1798731936779
   }
  },
- "checked": "2027-01-01T21:37:23.549Z",
+ "checked": "2027-01-01T21:57:24.058Z",
  "basis": "fahrplan"
 }
