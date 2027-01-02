@@ -1789,6 +1789,18 @@ function applyMapTheme(){
 const allBounds = L.latLngBounds(routePts);
 const fitAll = () => map.fitBounds(allBounds, {padding:[40, 40]});
 fitAll();
+/* Startansicht: das Schiff in der Mitte statt der ganzen Route. Nur solange niemand die Karte selbst bewegt oder
+   einen Hafen geöffnet hat; vor und nach der Reise bleibt die ganze Route. */
+let mapTouched = false, selfMove = false;
+map.on("movestart", () => { if(!selfMove) mapTouched = true; });
+function centerOnShip(){
+  if(mapTouched) return;
+  const f = livePos();
+  if(!f.live && (f.phase === "pre" || f.phase === "done")) return;
+  selfMove = true;
+  map.setView([f.lat, f.lon], map.getSize().x < 600 ? 3 : 4, {animate:false});
+  selfMove = false;
+}
 el("fitBtn").addEventListener("click", fitAll);
 el("shipBtn").addEventListener("click", () => openShip());
 
@@ -4458,11 +4470,11 @@ function openFromHash(){
 }
 applyMapTheme();
 if(/^#ais=/.test(location.hash)) history.replaceState(null, "", location.pathname);   /* alte Einladungslinks */
-renderList(); markToday(); renderNow(); renderWarnBox();
+renderList(); markToday(); renderNow(); renderWarnBox(); centerOnShip();
 measureClock().then(changed => { if(changed) refreshView(); });
 Promise.all([loadFilePosition(), loadSharedExcursions(), loadSyncConfig(), loadDiaryConfig(), loadImages(), loadRates(), loadHighlights(), loadDiaryEntries()]).then(async () => {
-  refreshView(); refreshWarnings(); pushResume();
-  loadGpsPos().then(() => { refreshView(); renderGpsBox(); shareGps(); });
+  refreshView(); refreshWarnings(); pushResume(); centerOnShip();
+  loadGpsPos().then(() => { refreshView(); renderGpsBox(); shareGps(); centerOnShip(); });
   if(sync.url){ recordVisit(); await pullShared(); await pushAllShared(); refreshShared(); }
 });
 setInterval(async () => { if(sync.url && await pullShared()) refreshShared(); }, 60000);
