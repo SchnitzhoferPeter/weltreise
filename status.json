@@ -1,7 +1,7 @@
 {
-  "checked": "2027-01-02T08:33:03.671Z",
+  "checked": "2027-01-02T08:59:17.740Z",
   "received": false,
-  "listenedSeconds": 0,
-  "error": "Received network error or non-101 status code.",
+  "listenedSeconds": 40,
+  "error": "aisstream.io nimmt keine Verbindung an (ENOTFOUND)",
   "mmsi": "247282900"
 }
