@@ -2,6 +2,9 @@
    Läuft serverseitig (GitHub Action), weil aisstream keine Browser-Verbindungen erlaubt.
    Ergebnis: out/position.json (nur bei empfangener Meldung) und out/status.json (immer). */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { request as httpsRequest } from "node:https";
+import { randomBytes } from "node:crypto";
+import { loadCalls, portsAround } from "./fahrplan.mjs";
 
 /* Hilfsaufruf für den Job: „node fetch-position.mjs --changed <ordner>“ sagt „yes“, wenn sich der Ordner gegenüber dem
    letzten Commit wesentlich geändert hat – neue Meldung mit merklich anderer Position (ab 0,1 sm) oder anderer Fahrt,
@@ -79,29 +82,86 @@ function finish(){
   setTimeout(() => process.exit(0), 200);
 }
 
-/* Suchfenster: um die letzte bekannte Position, mit dem Alter wachsend (rund 8° je Tag, Schiff macht bis 450 sm/Tag);
-   ohne bekannte Position das Mittelmeer (Heimatrevier vor der Weltreise). Der MMSI-Filter von aisstream lieferte im
-   Test nichts, das Fenster ohne Filter dagegen binnen 90 s – deshalb wird die MMSI hier selbst verglichen. */
-function searchBox(){
-  const MED = [[30, -6], [46, 37]];
-  if(!previous || !Number.isFinite(previous.lat) || !Number.isFinite(previous.lon)) return MED;
-  const ageDays = Math.max(0, (Date.now() - Date.parse(previous.timestamp || 0)) / 86400000);
-  if(!Number.isFinite(ageDays) || ageDays > 6) return [[-90, -180], [90, 180]];
-  const r = Math.min(40, 6 + 8 * ageDays);
-  const lat0 = Math.max(-85, previous.lat - r), lat1 = Math.min(85, previous.lat + r);
-  let lon0 = previous.lon - r, lon1 = previous.lon + r;
-  if(lon0 < -180 || lon1 > 180) return [[lat0, -180], [lat1, 180]];   /* Datumsgrenze: ganzer Breitengürtel */
-  return [[lat0, lon0], [lat1, lon1]];
+/* Suchfenster. Ein weltweites Fenster taugt nicht: aisstream liefert dann nur einen Ausschnitt des Datenstroms, und die
+   eine Meldung des Schiffs geht darin unter (so geschehen vom 21. bis 30. Dez. 2026, als die letzte Meldung älter als
+   sechs Tage war). Deshalb kleine Fenster dort, wo das Schiff sein kann:
+   – um die letzte bekannte Position, solange sie jünger als drei Tage ist (wächst mit dem Alter),
+   – entlang des Fahrplans: vom vorigen über den aktuellen bis zum nächsten Hafen. Das deckt auch eine Verspätung ab.
+   Der MMSI-Filter von aisstream lieferte im Test nichts, deshalb wird die MMSI hier selbst verglichen. */
+const MED = [[30, -6], [46, 37]];
+const clampLat = x => Math.max(-85, Math.min(85, x));
+function boxesAround(lat0, lat1, lon0, lon1){
+  lat0 = clampLat(lat0); lat1 = clampLat(lat1);
+  if(lon1 - lon0 >= 360) return [[[lat0, -180], [lat1, 180]]];
+  const w = x => ((x + 540) % 360) - 180;
+  const a = w(lon0), b = w(lon1);
+  return a <= b ? [[[lat0, a], [lat1, b]]] : [[[lat0, a], [lat1, 180]], [[lat0, -180], [lat1, b]]];   /* über die Datumsgrenze */
 }
+function searchBoxes(){
+  const boxes = [];
+  const ageDays = previous && Number.isFinite(previous.lat) && Number.isFinite(previous.lon)
+    ? (Date.now() - Date.parse(previous.timestamp || 0)) / 86400000 : NaN;
+  if(ageDays >= 0 && ageDays <= 3){
+    const r = 3 + 8 * ageDays;
+    boxes.push(...boxesAround(previous.lat - r, previous.lat + r, previous.lon - r, previous.lon + r));
+  }
+  try{
+    const ports = portsAround(loadCalls(), Date.now());
+    const pairs = ports.length === 1 ? [[ports[0], ports[0]]] : ports.slice(1).map((q, i) => [ports[i], q]);
+    for(const [p, q] of pairs){
+      let d = q.lon - p.lon;                                   /* kürzerer Weg, auch über die Datumsgrenze */
+      if(d > 180) d -= 360; else if(d < -180) d += 360;
+      const lonA = Math.min(p.lon, p.lon + d), lonB = Math.max(p.lon, p.lon + d);
+      boxes.push(...boxesAround(Math.min(p.lat, q.lat) - 4, Math.max(p.lat, q.lat) + 4, lonA - 4, lonB + 4));
+    }
+  }catch(e){ console.error("Fahrplan nicht lesbar:", e.message); }
+  return boxes.length ? boxes : [MED];
+}
+
+/* Warum lehnt aisstream ab? Der WebSocket verrät den HTTP-Status nicht, deshalb derselbe Verbindungsaufbau von Hand. */
+function probe(){
+  return new Promise(resolve => {
+    const done = x => { try{ req.destroy(); }catch(e){} resolve(x); };
+    const req = httpsRequest({host: "stream.aisstream.io", path: "/v0/stream", timeout: 15000, headers: {
+      Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": randomBytes(16).toString("base64")}});
+    req.on("upgrade", () => done("Verbindungsaufbau klappt jetzt wieder"));
+    req.on("response", res => done(`HTTP ${res.statusCode}${res.statusMessage ? " " + res.statusMessage : ""}`));
+    req.on("timeout", () => done("keine Antwort"));
+    req.on("error", e => done(e.code || e.message || "Netzwerkfehler"));
+    req.end();
+  });
+}
+
 const seen = new Map();                                          /* Diagnose: MMSI → Name */
-const ws = new WebSocket("wss://stream.aisstream.io/v0/stream");
-ws.addEventListener("open", () => {
-  const box = DIAG ? [[30, -6], [46, 37]] : searchBox();
-  ws.send(JSON.stringify({ APIKey: KEY, BoundingBoxes: [box], FilterMessageTypes: ["PositionReport", "LongRangeAisBroadcastMessage"] }));
-  console.log(DIAG ? "Diagnose: alle Positionsmeldungen im Mittelmeer"
-    : `Verbunden, Suchfenster ${box[0][0].toFixed(1)}..${box[1][0].toFixed(1)} N / ${box[0][1].toFixed(1)}..${box[1][1].toFixed(1)} O, warte auf MMSI ${MMSI}`);
-});
-ws.addEventListener("message", async ev => {
+const TRIES = Number(process.env.CONNECT_TRIES || 3);            /* Verbindungsversuche je Abfrage */
+let ws = null, tries = 0;
+function connect(){
+  tries++;
+  let opened = false, failed = "";
+  const sock = ws = new WebSocket("wss://stream.aisstream.io/v0/stream");
+  sock.addEventListener("open", () => {
+    opened = true;
+    const boxes = DIAG ? [MED] : searchBoxes();
+    sock.send(JSON.stringify({ APIKey: KEY, BoundingBoxes: boxes, FilterMessageTypes: ["PositionReport", "LongRangeAisBroadcastMessage"] }));
+    console.log(DIAG ? "Diagnose: alle Positionsmeldungen im Mittelmeer"
+      : `Verbunden, warte auf MMSI ${MMSI}. Suchfenster: ` + boxes.map(b => `${b[0][0].toFixed(0)}..${b[1][0].toFixed(0)} N / ${b[0][1].toFixed(0)}..${b[1][1].toFixed(0)} O`).join("; "));
+  });
+  sock.addEventListener("message", onMessage);
+  sock.addEventListener("error", ev => { failed = ev && ev.message ? ev.message : "WebSocket-Fehler"; console.error("WebSocket:", failed); });
+  sock.addEventListener("close", async ev => {
+    if(finished || sock !== ws) return;
+    if(!opened){
+      /* Schon der Verbindungsaufbau ist gescheitert: kurz warten und noch einmal, zuletzt den Grund feststellen */
+      if(tries < TRIES && Date.now() - started < LISTEN_MS - 60000){ await new Promise(r => setTimeout(r, 20000)); if(!finished) connect(); return; }
+      error = `aisstream.io nimmt keine Verbindung an (${await probe()})`;
+      console.error(error);
+      return finish();
+    }
+    if(!fix && !error && ev && ev.code !== 1000) error = failed || `Verbindung geschlossen (Code ${ev.code}${ev.reason ? ", " + ev.reason : ""})`;
+    finish();
+  });
+}
+async function onMessage(ev){
   let m;
   try{ m = JSON.parse(await toText(ev.data)); }catch(e){ return; }
   if(m && (m.error || m.Error)){ error = String(m.error || m.Error); console.error("aisstream:", error); return finish(); }
@@ -128,7 +188,6 @@ ws.addEventListener("message", async ev => {
     source: long ? "aisstream.io, AIS-Langstreckenmeldung, über GitHub Action" : "aisstream.io, terrestrisches AIS, über GitHub Action"
   };
   finish();
-});
-ws.addEventListener("error", ev => { error = ev && ev.message ? ev.message : "WebSocket-Fehler"; console.error("WebSocket:", error); });
-ws.addEventListener("close", ev => { if(!fix && !error && ev && ev.code !== 1000) error = `Verbindung geschlossen (Code ${ev.code}${ev.reason ? ", " + ev.reason : ""})`; finish(); });
+}
+connect();
 setTimeout(finish, LISTEN_MS);
