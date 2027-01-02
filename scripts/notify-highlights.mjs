@@ -92,7 +92,7 @@ async function firebaseAuth(){
 }
 
 /* GPS vom Handy an Bord (in der App geteilt, Bereich pos/ship): gilt wie eine AIS-Meldung, wenn sie frischer ist
-   und zum Fahrplan passt – auf See und höchstens 400 sm von der erwarteten Position. */
+   und zum Fahrplan passt – auf See höchstens 400 sm von der erwarteten Position, im Hafen höchstens 6 sm vom Liegeplatz. */
 let source = pos ? "ais" : "fahrplan";
 if(!DRY && base && sync.apiKey){
   try{
@@ -100,7 +100,9 @@ if(!DRY && base && sync.apiKey){
     if(g && Number.isFinite(g.lat) && Number.isFinite(g.lon) && Number.isFinite(g.t) && NOW - g.t <= U.LIVE_MAX_AGE && NOW - g.t > -10 * 60000 && (!pos || g.t > pos.t)){
       const leg = calls.findIndex((c, i) => i < calls.length - 1 && c.depUtc && calls[i + 1].arrUtc && g.t >= c.depUtc && g.t < calls[i + 1].arrUtc);
       const est = leg >= 0 ? U.along(plan, leg, (g.t - calls[leg].depUtc) / (calls[leg + 1].arrUtc - calls[leg].depUtc)) : null;
-      const near = est ? U.distNm(est.lat, est.lon, g.lat, g.lon) <= 400 : leg >= 0;
+      const port = calls.find(c => c.arrUtc && c.depUtc && g.t >= c.arrUtc && g.t < c.depUtc);
+      const near = port ? U.distNm(port.lat, port.lon, g.lat, g.lon) <= 6
+        : est ? U.distNm(est.lat, est.lon, g.lat, g.lon) <= 400 : leg >= 0;
       if(near){ pos = {lat: g.lat, lon: g.lon, sog: Number.isFinite(g.sog) ? g.sog : null, cog: Number.isFinite(g.cog) ? g.cog : null, t: g.t, live: true}; source = "gps"; }
       else console.log("GPS-Position verworfen: passt nicht zum Fahrplan.");
     }

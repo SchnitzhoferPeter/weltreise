@@ -2093,13 +2093,18 @@ function aisCheckText(now){
    Auf hoher See sieht keine Landstation das Schiff. Das Handy, das mitreist, kann deshalb seine GPS-Position teilen
    (Schalter im Dialog „Positionsquelle“): beim Öffnen der App und danach alle paar Minuten, solange sie offen ist.
    Ablage im gemeinsamen Speicher unter pos/ship; alle Geräte und der Push-Job lesen sie wie eine AIS-Meldung.
-   Geteilt und angenommen wird nur, was zum Schiff passt: auf See laut Fahrplan und nahe der erwarteten Position
-   oder der letzten AIS-Meldung. Im Hafen liefert AIS – und das Handy ist dann oft mit auf Landgang. */
+   Geteilt und angenommen wird nur, was zum Schiff passt: auf See nahe der erwarteten Position oder der letzten
+   AIS-Meldung, im Hafen höchstens GPS_PORT_NM vom Liegeplatz – weiter weg ist das Handy auf Landgang. */
+const GPS_PORT_NM = 6;                                 /* so nah am Hafen gilt das Handy als „an Bord“ */
 let gpsPos = null;
 const onboard = {on:(() => { try{ return localStorage.getItem(LS + "gps") === "1"; }catch(e){ return false; } })(), last:0, busy:false, msg:""};
 function gpsCheck(lat, lon, t){
   const s = scheduleState(t);
-  if(s.phase !== "sea") return {ok:false, why:"port"};
+  if(s.phase === "port"){                                /* im Hafen nur nahe am Liegeplatz – sonst ist das Handy auf Landgang */
+    const d = distNm(s.lat, s.lon, lat, lon);
+    return d <= GPS_PORT_NM ? {ok:true} : {ok:false, why:"port", d};
+  }
+  if(s.phase !== "sea") return {ok:false, why:"off"};
   const d = distNm(s.lat, s.lon, lat, lon);
   if(d <= 400) return {ok:true};
   if(filePos && isFinite(filePos.t)){
@@ -2131,7 +2136,8 @@ function shareGps(manual){
       const chk = gpsCheck(c.latitude, c.longitude, t);
       if(!(c.accuracy <= 2000)) onboard.msg = "Standort zu ungenau – am besten an Deck oder am Fenster noch einmal versuchen.";
       else if(!chk.ok) onboard.msg = chk.why === "port"
-        ? "Laut Fahrplan liegt das Schiff im Hafen. Dort kommt die Position über AIS; das Handy sendet nur auf See."
+        ? `Dieses Handy ist ${Math.round(chk.d).toLocaleString("de-DE")} sm vom Hafen entfernt, also wohl auf Landgang – nicht gesendet.`
+        : chk.why === "off" ? "Die Reise läuft gerade nicht – nicht gesendet."
         : `Dieses Handy ist ${Math.round(chk.d).toLocaleString("de-DE")} sm von der erwarteten Schiffsposition entfernt – nicht gesendet.`;
       else {
         /* Fahrt und Kurs: vom Gerät, sonst aus der vorigen geteilten Position gerechnet */
@@ -2169,7 +2175,7 @@ function renderGpsBox(){
   if(!box) return;
   const age = gpsPos ? ` Letzte geteilte GPS-Position vor ${fmtCountdown(Date.now() - gpsPos.t)}.` : "";
   box.innerHTML = `<div class="hl-push${onboard.on ? " on" : ""}"><b>${onboard.on ? "Dieses Handy teilt die GPS-Position des Schiffs" : "An Bord? GPS dieses Handys teilen"}</b>
-    <p>Auf hoher See erreicht keine Landstation das Schiff. Ist der Schalter an, sendet dieses Handy beim Öffnen der App seine GPS-Position, und alle sehen die echte Schiffsposition statt der Schätzung. GPS geht ohne Internet, zum Senden braucht es das Bord-WLAN. Nur am Handy einschalten, das mitreist. Im Hafen wird nichts gesendet.${age}</p>
+    <p>Auf hoher See erreicht keine Landstation das Schiff. Ist der Schalter an, sendet dieses Handy beim Öffnen der App seine GPS-Position, und alle sehen die echte Schiffsposition statt der Schätzung. GPS geht ohne Internet, zum Senden braucht es das Bord-WLAN. Nur am Handy einschalten, das mitreist. Im Hafen sendet es nur in der Nähe des Liegeplatzes, nicht auf Landgang.${age}</p>
     <div class="row">${onboard.on
       ? `<button class="chip" type="button" data-gps="now">Jetzt senden</button><button class="chip" type="button" data-gps="off">Ausschalten</button>`
       : `<button class="btn primary" type="button" data-gps="on">GPS teilen einschalten</button>`}</div>
