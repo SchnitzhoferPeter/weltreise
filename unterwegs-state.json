@@ -129,8 +129,11 @@
   "san-diego-los-angeles-hafeneinfahrt-los-angeles": {
    "near": 1798730372508,
    "pass": 1798731936779
+  },
+  "los-angeles-san-francisco-channel-islands": {
+   "near": 1798878783904
   }
  },
- "checked": "2027-01-02T08:03:04.171Z",
+ "checked": "2027-01-02T08:33:03.904Z",
  "basis": "fahrplan"
 }
