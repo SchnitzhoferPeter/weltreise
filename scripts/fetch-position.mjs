@@ -138,7 +138,7 @@ let ws = null, tries = 0;
 function connect(){
   tries++;
   let opened = false, failed = "";
-  const sock = ws = new WebSocket("wss://stream.aisstream.io/v0/stream");
+  const sock = ws = new WebSocket(process.env.AISSTREAM_URL || "wss://stream.aisstream.io/v0/stream");
   sock.addEventListener("open", () => {
     opened = true;
     const boxes = DIAG ? [MED] : searchBoxes();
