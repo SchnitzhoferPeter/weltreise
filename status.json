@@ -1,7 +1,6 @@
 {
-  "checked": "2027-01-02T08:59:17.740Z",
-  "received": false,
-  "listenedSeconds": 40,
-  "error": "aisstream.io nimmt keine Verbindung an (ENOTFOUND)",
-  "mmsi": "247282900"
+  "checked": "2027-01-02T09:02:40.058Z",
+  "received": true,
+  "source": "gps",
+  "error": null
 }
