@@ -136,8 +136,8 @@ Repository die Position serverseitig und die Seite liest nur noch das Ergebnis:
    sie offen ist, sendet das Handy seine GPS-Position in den gemeinsamen Speicher (`pos/ship`). Alle Geräte und
    der Push-Job nutzen sie wie eine AIS-Meldung; es gilt die jeweils frischere. GPS geht ohne Internet, zum Senden
    braucht es das Bord-WLAN. Gesendet und angenommen wird nur, was zum Schiff passt: laut Fahrplan auf See und
-   höchstens 400 sm von der erwarteten Position (oder passend zur letzten AIS-Meldung). Im Hafen wird nichts
-   gesendet – dort liefert AIS, und das Handy ist oft mit auf Landgang. Voraussetzung: die Regeln aus
+   höchstens 400 sm von der erwarteten Position (oder passend zur letzten AIS-Meldung). Im Hafen sendet das Handy
+   nur bis 6 sm vom Liegeplatz – weiter weg ist es auf Landgang. Voraussetzung: die Regeln aus
    `database.rules.json` (Bereich `pos`) sind eingespielt.
 3. **Manuell eingetragene Position** – im Dialog **Positionsquelle** eintippen, gilt nur im
    eigenen Browser. „Position als JSON kopieren“ liefert den Inhalt für eine Notlösung über
