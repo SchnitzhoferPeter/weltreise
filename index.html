@@ -2077,10 +2077,13 @@ async function loadFilePosition(){
   }catch(e){}
   try{ filePos = parseFix(await fetchJson(POS_FILE + bust)); }catch(e){ if(!filePos) filePos = null; }
 }
+/* Liegt es am Dienst selbst? Dann lehnt aisstream.io schon den Verbindungsaufbau ab – kein Fehler der Seite. */
+const aisDown = () => !!(aisCheck && aisCheck.error && /nimmt keine Verbindung an|non-101|network error/i.test(aisCheck.error));
 /* Kurzer Zustand des Server-Abgleichs für Bordkarte und Schiffsblatt */
 function aisCheckText(now){
   if(!aisCheck) return "AIS-Abgleich noch ohne Ergebnis";
   const age = fmtCountdown(now - aisCheck.checked);
+  if(aisDown()) return `AIS-Dienst derzeit nicht erreichbar (geprüft vor ${age})`;
   if(aisCheck.error) return `AIS-Abgleich vor ${age} fehlgeschlagen: ${aisCheck.error}`;
   if(now - aisCheck.checked > 3 * 3600000) return `AIS-Abgleich zuletzt vor ${age} – läuft der Job?`;
   return aisCheck.received ? `AIS-Meldung vor ${age} empfangen` : `AIS vor ${age} geprüft, Schiff außer Reichweite der Landstationen`;
@@ -3957,7 +3960,9 @@ function renderShipSheet(){
   let liveHint = "";
   if(fix.stale) liveHint = `Diese Position ist die letzte AIS-Meldung, die der Abgleich empfangen hat. Sie ist ${fmtCountdown(now - fix.t)} alt; das Schiff hat sich seither weiterbewegt. ${aisCheckText(now)}.`;
   else if(!fix.live){
-    liveHint = aisCheck && aisCheck.error
+    liveHint = aisDown()
+      ? `Der AIS-Dienst aisstream.io nimmt derzeit keine Verbindung an; der Abgleich versucht es alle 5 Minuten weiter. Bis dahin steht hier die Fahrplan-Schätzung – bei einer Verspätung weicht sie von der echten Position ab. Vom Schiff aus hilft „An Bord: GPS teilen“.`
+      : aisCheck && aisCheck.error
       ? `Der automatische AIS-Abgleich meldet einen Fehler: ${aisCheck.error}. Bitte den Schlüssel im Repository prüfen.`
       : aisCheck
         ? `Die Position wird alle 5 Minuten über AIS abgefragt. Landstationen empfangen das Schiff in Häfen und bis etwa 40 sm vor der Küste; auf hoher See bleibt es bei der Fahrplan-Schätzung. Die Anzeige aktualisiert sich von selbst.`
