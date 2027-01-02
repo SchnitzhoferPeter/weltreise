@@ -1,10 +1,15 @@
-/* Holt die aktuelle AIS-Position der Costa Deliziosa über aisstream.io.
-   Läuft serverseitig (GitHub Action), weil aisstream keine Browser-Verbindungen erlaubt.
-   Ergebnis: out/position.json (nur bei empfangener Meldung) und out/status.json (immer). */
+/* Holt die Schiffsposition für den Positions-Job: die GPS-Position, die das mitreisende Handy in der App teilt
+   (gemeinsamer Speicher, Bereich pos/ship). aisstream.io, bis Ende 2026 die AIS-Quelle, wurde am 31. Dez. 2026
+   eingestellt; eine andere kostenlose AIS-Quelle gibt es nicht.
+   Angenommen wird nur, was zum Fahrplan passt: auf See höchstens 400 sm von der erwarteten Position, im Hafen
+   höchstens 6 sm vom Liegeplatz (weiter weg ist das Handy auf Landgang).
+   Ergebnis: out/position.json (nur bei einer neueren, passenden Meldung) und out/status.json (immer).
+   Zum Testen: NOW=2027-01-02T08:00:00Z, GPS_JSON='{"lat":…,"lon":…,"t":…}' statt des Abrufs. */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
-import { request as httpsRequest } from "node:https";
-import { randomBytes } from "node:crypto";
-import { loadCalls, portsAround } from "./fahrplan.mjs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadCalls } from "./fahrplan.mjs";
 
 /* Hilfsaufruf für den Job: „node fetch-position.mjs --changed <ordner>“ sagt „yes“, wenn sich der Ordner gegenüber dem
    letzten Commit wesentlich geändert hat – neue Meldung mit merklich anderer Position (ab 0,1 sm) oder anderer Fahrt,
@@ -29,165 +34,82 @@ if(process.argv[2] === "--changed"){
   process.exit(0);
 }
 
-const KEY = process.env.AISSTREAM_KEY;
-const MMSI = process.env.SHIP_MMSI || "247282900";
-const LISTEN_MS = Number(process.env.LISTEN_MS || 240000);   /* 4 Minuten lauschen */
-const DIAG = process.env.DIAG === "1";                          /* Diagnose: alle Schiffe im Mittelmeer zählen */
+const require = createRequire(import.meta.url);
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const U = require(join(ROOT, "unterwegs.js"));
 const OUT = process.env.OUT_DIR || "out";
+const NOW = process.env.NOW ? Date.parse(process.env.NOW) : Date.now();
+const SITE = "https://schnitzhoferpeter.github.io/weltreise/";
+const SEA_NM = 400, PORT_NM = 6;
+const readJson = (file, fallback) => { try{ return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : fallback; }catch(e){ return fallback; } };
+mkdirSync(OUT, {recursive: true});
 
-if(!KEY){ console.error("AISSTREAM_KEY fehlt (Repository-Secret)."); process.exit(1); }
-mkdirSync(OUT, { recursive: true });
+const previous = readJson(`${OUT}/position.json`, null);
+const prevT = previous ? Date.parse(previous.timestamp || "") : NaN;
 
-let previous = null;
+/* Anmeldung bei Firebase, für eine knappe Stunde in out/ gemerkt (dieselbe Datei wie in notify-highlights.mjs) */
+async function firebaseAuth(apiKey){
+  const file = `${OUT}/.firebase-token.json`;
+  let tok = readJson(file, null);
+  if(!tok || !tok.idToken || Date.now() > tok.exp){
+    const login = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey)}`,
+      {method: "POST", headers: {"Content-Type": "application/json", Referer: SITE}, body: JSON.stringify({returnSecureToken: true}), signal: AbortSignal.timeout(15000)}).then(r => r.json());
+    if(!login.idToken) throw new Error("Anmeldung bei Firebase abgelehnt: " + JSON.stringify(login.error || login).slice(0, 200));
+    tok = {idToken: login.idToken, exp: Date.now() + 50 * 60000};
+    try{ writeFileSync(file, JSON.stringify(tok)); }catch(e){}
+  }
+  return "?auth=" + encodeURIComponent(tok.idToken);
+}
+async function readGps(){
+  if(process.env.GPS_JSON) return JSON.parse(process.env.GPS_JSON);
+  const sync = readJson(join(ROOT, "data/sync.json"), {});
+  const base = (sync.url || "").replace(/\/+$/, "");
+  if(!base || !sync.apiKey) throw new Error("Gemeinsamer Speicher nicht eingerichtet (data/sync.json)");
+  const r = await fetch(`${base}/pos/ship.json${await firebaseAuth(sync.apiKey)}`, {signal: AbortSignal.timeout(15000)});
+  if(!r.ok) throw new Error(`Gemeinsamer Speicher antwortet mit HTTP ${r.status}`);
+  return r.json();
+}
+
+/* Passt die Meldung zum Fahrplan? Liefert null, wenn ja, sonst den Grund. */
+function mismatch(g){
+  const calls = loadCalls();
+  const port = calls.find(c => c.arrUtc && c.depUtc && g.t >= c.arrUtc && g.t < c.depUtc);
+  if(port){
+    const d = U.distNm(port.lat, port.lon, g.lat, g.lon);
+    return d <= PORT_NM ? null : `${Math.round(d)} sm vom Liegeplatz in ${port.n} – Handy wohl auf Landgang`;
+  }
+  const leg = calls.findIndex((c, i) => i < calls.length - 1 && c.depUtc && calls[i + 1].arrUtc && g.t >= c.depUtc && g.t < calls[i + 1].arrUtc);
+  if(leg < 0) return "außerhalb der Reise";
+  const plan = U.build(calls, readJson(join(ROOT, "data/unterwegs.json"), {legs: []}));
+  const est = U.along(plan, leg, (g.t - calls[leg].depUtc) / (calls[leg + 1].arrUtc - calls[leg].depUtc));
+  if(!est) return null;
+  const d = U.distNm(est.lat, est.lon, g.lat, g.lon);
+  return d <= SEA_NM ? null : `${Math.round(d)} sm von der erwarteten Position`;
+}
+
+let fix = null, error = null, note = "";
 try{
-  const raw = existsSync(`${OUT}/position.json`) ? readFileSync(`${OUT}/position.json`, "utf8").trim() : "";
-  previous = raw ? JSON.parse(raw) : null;
-}catch(e){ previous = null; }
-
-let fix = null, error = "", finished = false;
-const started = Date.now();
-
-async function toText(data){
-  if(typeof data === "string") return data;
-  if(data instanceof ArrayBuffer) return Buffer.from(data).toString("utf8");
-  if(Buffer.isBuffer(data)) return data.toString("utf8");
-  if(data && typeof data.text === "function") return data.text();
-  return String(data);
-}
-
-function finish(){
-  if(finished) return;
-  finished = true;
-  const status = {
-    checked: new Date().toISOString(),
-    received: !!fix,
-    listenedSeconds: Math.round((Date.now() - started) / 1000),
-    error: error || null,
-    mmsi: MMSI
-  };
-  writeFileSync(`${OUT}/status.json`, JSON.stringify(status, null, 2) + "\n");
-  if(fix){
-    writeFileSync(`${OUT}/position.json`, JSON.stringify(fix, null, 2) + "\n");
-    console.log("Position gespeichert:", fix);
-  } else {
-    console.log("Keine Meldung in", status.listenedSeconds, "s.", error ? "Fehler: " + error : "Schiff vermutlich außer Reichweite der Landstationen.");
-    if(previous) console.log("Letzte bekannte Position bleibt:", previous.timestamp);
+  const g = await readGps();
+  if(!g || !Number.isFinite(g.lat) || !Number.isFinite(g.lon) || !Number.isFinite(g.t)) note = "Noch keine GPS-Meldung im gemeinsamen Speicher.";
+  else if(g.t > NOW + 10 * 60000) note = "GPS-Meldung mit Zeit in der Zukunft verworfen.";
+  else if(Number.isFinite(prevT) && g.t <= prevT) note = `Keine neuere GPS-Meldung; letzte vom ${new Date(prevT).toISOString()}.`;
+  else {
+    const why = mismatch(g);
+    if(why) note = `GPS-Meldung verworfen: ${why}.`;
+    else fix = {
+      lat: +g.lat.toFixed(5), lon: +g.lon.toFixed(5),
+      sog: Number.isFinite(g.sog) ? +g.sog.toFixed(1) : null,
+      cog: Number.isFinite(g.cog) ? Math.round(g.cog) : null,
+      accuracy: Number.isFinite(g.acc) ? Math.round(g.acc) : null,
+      shipName: "COSTA DELIZIOSA",
+      timestamp: new Date(g.t).toISOString(),
+      source: "GPS vom Handy an Bord, über GitHub Action"
+    };
   }
-  console.log(`${seen.size} verschiedene Schiffe im Suchfenster empfangen.`);
-  if(DIAG){
-    const costa = [...seen.entries()].filter(([, n]) => /COSTA/i.test(n));
-    console.log("Davon Costa-Schiffe:", costa.length ? costa.map(([id, n]) => `${n} (${id})`).join(", ") : "keine");
-  }
-  try{ ws.close(); }catch(e){}
-  setTimeout(() => process.exit(0), 200);
-}
+}catch(e){ error = e.message || String(e); }
 
-/* Suchfenster. Ein weltweites Fenster taugt nicht: aisstream liefert dann nur einen Ausschnitt des Datenstroms, und die
-   eine Meldung des Schiffs geht darin unter (so geschehen vom 21. bis 30. Dez. 2026, als die letzte Meldung älter als
-   sechs Tage war). Deshalb kleine Fenster dort, wo das Schiff sein kann:
-   – um die letzte bekannte Position, solange sie jünger als drei Tage ist (wächst mit dem Alter),
-   – entlang des Fahrplans: vom vorigen über den aktuellen bis zum nächsten Hafen. Das deckt auch eine Verspätung ab.
-   Der MMSI-Filter von aisstream lieferte im Test nichts, deshalb wird die MMSI hier selbst verglichen. */
-const MED = [[30, -6], [46, 37]];
-const clampLat = x => Math.max(-85, Math.min(85, x));
-function boxesAround(lat0, lat1, lon0, lon1){
-  lat0 = clampLat(lat0); lat1 = clampLat(lat1);
-  if(lon1 - lon0 >= 360) return [[[lat0, -180], [lat1, 180]]];
-  const w = x => ((x + 540) % 360) - 180;
-  const a = w(lon0), b = w(lon1);
-  return a <= b ? [[[lat0, a], [lat1, b]]] : [[[lat0, a], [lat1, 180]], [[lat0, -180], [lat1, b]]];   /* über die Datumsgrenze */
-}
-function searchBoxes(){
-  const boxes = [];
-  const ageDays = previous && Number.isFinite(previous.lat) && Number.isFinite(previous.lon)
-    ? (Date.now() - Date.parse(previous.timestamp || 0)) / 86400000 : NaN;
-  if(ageDays >= 0 && ageDays <= 3){
-    const r = 3 + 8 * ageDays;
-    boxes.push(...boxesAround(previous.lat - r, previous.lat + r, previous.lon - r, previous.lon + r));
-  }
-  try{
-    const ports = portsAround(loadCalls(), Date.now());
-    const pairs = ports.length === 1 ? [[ports[0], ports[0]]] : ports.slice(1).map((q, i) => [ports[i], q]);
-    for(const [p, q] of pairs){
-      let d = q.lon - p.lon;                                   /* kürzerer Weg, auch über die Datumsgrenze */
-      if(d > 180) d -= 360; else if(d < -180) d += 360;
-      const lonA = Math.min(p.lon, p.lon + d), lonB = Math.max(p.lon, p.lon + d);
-      boxes.push(...boxesAround(Math.min(p.lat, q.lat) - 4, Math.max(p.lat, q.lat) + 4, lonA - 4, lonB + 4));
-    }
-  }catch(e){ console.error("Fahrplan nicht lesbar:", e.message); }
-  return boxes.length ? boxes : [MED];
-}
-
-/* Warum lehnt aisstream ab? Der WebSocket verrät den HTTP-Status nicht, deshalb derselbe Verbindungsaufbau von Hand. */
-function probe(){
-  return new Promise(resolve => {
-    const done = x => { try{ req.destroy(); }catch(e){} resolve(x); };
-    const req = httpsRequest({host: "stream.aisstream.io", path: "/v0/stream", timeout: 15000, headers: {
-      Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": randomBytes(16).toString("base64")}});
-    req.on("upgrade", () => done("Verbindungsaufbau klappt jetzt wieder"));
-    req.on("response", res => done(`HTTP ${res.statusCode}${res.statusMessage ? " " + res.statusMessage : ""}`));
-    req.on("timeout", () => done("keine Antwort"));
-    req.on("error", e => done(e.code || e.message || "Netzwerkfehler"));
-    req.end();
-  });
-}
-
-const seen = new Map();                                          /* Diagnose: MMSI → Name */
-const TRIES = Number(process.env.CONNECT_TRIES || 3);            /* Verbindungsversuche je Abfrage */
-let ws = null, tries = 0;
-function connect(){
-  tries++;
-  let opened = false, failed = "";
-  const sock = ws = new WebSocket(process.env.AISSTREAM_URL || "wss://stream.aisstream.io/v0/stream");
-  sock.addEventListener("open", () => {
-    opened = true;
-    const boxes = DIAG ? [MED] : searchBoxes();
-    sock.send(JSON.stringify({ APIKey: KEY, BoundingBoxes: boxes, FilterMessageTypes: ["PositionReport", "LongRangeAisBroadcastMessage"] }));
-    console.log(DIAG ? "Diagnose: alle Positionsmeldungen im Mittelmeer"
-      : `Verbunden, warte auf MMSI ${MMSI}. Suchfenster: ` + boxes.map(b => `${b[0][0].toFixed(0)}..${b[1][0].toFixed(0)} N / ${b[0][1].toFixed(0)}..${b[1][1].toFixed(0)} O`).join("; "));
-  });
-  sock.addEventListener("message", onMessage);
-  sock.addEventListener("error", ev => { failed = ev && ev.message ? ev.message : "WebSocket-Fehler"; console.error("WebSocket:", failed); });
-  sock.addEventListener("close", async ev => {
-    if(finished || sock !== ws) return;
-    if(!opened){
-      /* Schon der Verbindungsaufbau ist gescheitert: kurz warten und noch einmal, zuletzt den Grund feststellen */
-      if(tries < TRIES && Date.now() - started < LISTEN_MS - 60000){ await new Promise(r => setTimeout(r, 20000)); if(!finished) connect(); return; }
-      error = `aisstream.io nimmt keine Verbindung an (${await probe()})`;
-      console.error(error);
-      return finish();
-    }
-    if(!fix && !error && ev && ev.code !== 1000) error = failed || `Verbindung geschlossen (Code ${ev.code}${ev.reason ? ", " + ev.reason : ""})`;
-    finish();
-  });
-}
-async function onMessage(ev){
-  let m;
-  try{ m = JSON.parse(await toText(ev.data)); }catch(e){ return; }
-  if(m && (m.error || m.Error)){ error = String(m.error || m.Error); console.error("aisstream:", error); return finish(); }
-  /* Neben der normalen Positionsmeldung (Typ 1–3) auch die Langstrecken-Meldung (Typ 27), die Schiffe fern der Küste senden */
-  const long = m && m.Message && m.Message.LongRangeAisBroadcastMessage;
-  const pr = m && m.Message && (m.Message.PositionReport || long);
-  const meta = (m && m.MetaData) || {};
-  if(!pr) return;
-  const id = String(meta.MMSI ?? pr.UserID ?? "");
-  if(!seen.has(id)) seen.set(id, (meta.ShipName || "").trim());
-  if(id !== String(MMSI)) return;
-  console.log("Zielschiff gesehen:", meta.ShipName, pr.Latitude, pr.Longitude, pr.Sog, "kn");
-  const lat = pr.Latitude ?? meta.latitude, lon = pr.Longitude ?? meta.longitude;
-  if(!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-  const t = Date.parse(String(meta.time_utc || "").replace(" +0000 UTC", "Z").replace(" ", "T"));
-  fix = {
-    lat: +lat.toFixed(5), lon: +lon.toFixed(5),
-    sog: Number.isFinite(pr.Sog) ? +pr.Sog.toFixed(1) : null,
-    cog: Number.isFinite(pr.Cog) ? Math.round(pr.Cog) : null,
-    heading: Number.isFinite(pr.TrueHeading) && pr.TrueHeading < 360 ? pr.TrueHeading : null,
-    navStatus: pr.NavigationalStatus ?? null,
-    shipName: (meta.ShipName || "").trim() || null,
-    timestamp: new Date(Number.isFinite(t) ? t : Date.now()).toISOString(),
-    source: long ? "aisstream.io, AIS-Langstreckenmeldung, über GitHub Action" : "aisstream.io, terrestrisches AIS, über GitHub Action"
-  };
-  finish();
-}
-connect();
-setTimeout(finish, LISTEN_MS);
+writeFileSync(`${OUT}/status.json`, JSON.stringify({checked: new Date().toISOString(), received: !!fix, source: "gps", error}, null, 2) + "\n");
+if(fix){
+  writeFileSync(`${OUT}/position.json`, JSON.stringify(fix, null, 2) + "\n");
+  console.log("GPS-Position gespeichert:", fix);
+} else console.log(error ? "Fehler: " + error : note);

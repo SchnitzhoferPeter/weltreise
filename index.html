@@ -793,13 +793,13 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
 <dialog class="panel" id="cfgDlg">
   <h2>Woher kommt die Schiffsposition? <button data-close aria-label="Schließen"><svg class="ic" style="width:20px;height:20px"><use href="#i-close"/></svg></button></h2>
   <div class="inner">
-    <p>Die echte Position kommt alle 5 Minuten über AIS: Ein Job im Repository fragt aisstream.io ab und legt die
-      Meldung ab, die Seite liest sie. Niemand muss dafür etwas eingeben. Landstationen empfangen das Schiff in Häfen
-      und bis etwa 40 sm vor der Küste; auf hoher See rechnet die Seite die Position aus dem Fahrplan.</p>
+    <p>Die echte Position kommt vom Handy, das mitreist: Es teilt in dieser App seine GPS-Position, und alle sehen
+      sie hier. Gibt es länger als 18 Stunden keine Meldung, rechnet die Seite die Position aus dem Fahrplan.
+      Der frühere AIS-Abgleich ist entfallen – der Dienst aisstream.io wurde Ende 2026 eingestellt.</p>
     <div id="gpsBox"></div>
     <label for="cfgMode">Quelle</label>
     <select id="cfgMode">
-      <option value="auto">Automatisch (AIS-Abgleich, sonst Fahrplan)</option>
+      <option value="auto">Automatisch (GPS vom Handy an Bord, sonst Fahrplan)</option>
       <option value="manual">Manuell eingetragene Position</option>
       <option value="schedule">Nur Fahrplan-Schätzung</option>
     </select>
@@ -819,7 +819,7 @@ details.guide p{margin:10px 14px 12px;font-size:16px;line-height:1.5}
       <button class="btn" id="cfgCopy">Position als JSON kopieren</button>
     </div>
     <p class="note" id="cfgStatus"></p>
-    <p class="note">Notlösung ohne AIS-Abgleich: die kopierte JSON als <code>data/position.json</code> ins Repository legen – dann sehen alle dieselbe Position.</p>
+    <p class="note">Notlösung ohne Handy an Bord: die kopierte JSON als <code>data/position.json</code> ins Repository legen – dann sehen alle dieselbe Position.</p>
   </div>
 </dialog>
 
@@ -2044,10 +2044,12 @@ function sstFor(marine, dayNo){
 const bathing = t => t >= 26 ? "badewarm" : t >= 22 ? "angenehm" : t >= 18 ? "frisch" : "kalt";
 
 /* =======================================================================
-   10 · Schiffsposition: Server-AIS, Datei, manuell, Fahrplan
-   aisstream.io erlaubt keine Browser-Verbindungen. Deshalb holt eine
-   GitHub Action (.github/workflows/position.yml) die Position alle 5 Min.
-   und legt sie auf dem Branch position-data ab; die Seite liest sie hier.
+   10 · Schiffsposition: GPS vom Handy an Bord, Datei, manuell, Fahrplan
+   Das mitreisende Handy teilt seine GPS-Position (pos/ship im gemeinsamen
+   Speicher). Die Seite liest sie direkt; zusätzlich legt eine GitHub Action
+   (.github/workflows/position.yml) sie alle 5 Min. auf dem Branch
+   position-data ab – für Logbuch, Wegmarken und als Rückfall. Bis Ende 2026
+   kam die Position dort über AIS von aisstream.io (eingestellt).
    ===================================================================== */
 const cfg = Object.assign({mode:"auto", manual:null}, (() => {
   try{ const c = JSON.parse(localStorage.getItem(LS + "cfg") || "{}"); delete c.key; if(c.mode === "ais") c.mode = "auto"; return c; }catch(e){ return {}; }
@@ -2055,7 +2057,7 @@ const cfg = Object.assign({mode:"auto", manual:null}, (() => {
 const saveCfg = () => { try{ localStorage.setItem(LS + "cfg", JSON.stringify(cfg)); }catch(e){} };
 
 const POS_REMOTE = "https://raw.githubusercontent.com/SchnitzhoferPeter/weltreise/position-data/";
-let filePos = null, aisCheck = null;
+let filePos = null;
 let shipZone = (() => {                               /* IANA-Zone an der Schiffsposition */
   try{ return JSON.parse(localStorage.getItem(LS + "shipZone") || "null"); }catch(e){ return null; }
 })();
@@ -2063,8 +2065,8 @@ let shipZone = (() => {                               /* IANA-Zone an der Schiff
 const SRC_LABEL = {
   gps:"GPS vom Handy an Bord",
   manual:"Position manuell eingetragen",
-  file:"AIS live · alle 5 Min. abgeholt",
-  stale:"Letzte AIS-Meldung",
+  file:"GPS vom Handy an Bord",
+  stale:"Letzte Meldung vom Schiff",
   schedule:"Fahrplan-Schätzung"
 };
 
@@ -2081,32 +2083,23 @@ function parseFix(d){
 async function loadFilePosition(){
   const bust = "?_=" + Math.floor(Date.now() / 300000);
   try{
-    const [pos, st] = await Promise.allSettled([fetchJson(POS_REMOTE + "position.json" + bust), fetchJson(POS_REMOTE + "status.json" + bust)]);
-    if(st.status === "fulfilled" && st.value && st.value.checked){
-      aisCheck = {checked: Date.parse(st.value.checked), received: !!st.value.received, error: st.value.error || null};
-    }
-    if(pos.status === "fulfilled" && pos.value){ filePos = parseFix(pos.value); if(filePos) return; }
+    const pos = await fetchJson(POS_REMOTE + "position.json" + bust);
+    if(pos){ filePos = parseFix(pos); if(filePos) return; }
   }catch(e){}
   try{ filePos = parseFix(await fetchJson(POS_FILE + bust)); }catch(e){ if(!filePos) filePos = null; }
 }
-/* Liegt es am Dienst selbst? Dann lehnt aisstream.io schon den Verbindungsaufbau ab – kein Fehler der Seite. */
-const aisDown = () => !!(aisCheck && aisCheck.error && /nimmt keine Verbindung an|non-101|network error/i.test(aisCheck.error));
-/* Kurzer Zustand des Server-Abgleichs für Bordkarte und Schiffsblatt */
-function aisCheckText(now){
-  if(!aisCheck) return "AIS-Abgleich noch ohne Ergebnis";
-  const age = fmtCountdown(now - aisCheck.checked);
-  if(aisDown()) return `AIS-Dienst derzeit nicht erreichbar (geprüft vor ${age})`;
-  if(aisCheck.error) return `AIS-Abgleich vor ${age} fehlgeschlagen: ${aisCheck.error}`;
-  if(now - aisCheck.checked > 3 * 3600000) return `AIS-Abgleich zuletzt vor ${age} – läuft der Job?`;
-  return aisCheck.received ? `AIS-Meldung vor ${age} empfangen` : `AIS vor ${age} geprüft, Schiff außer Reichweite der Landstationen`;
+/* Kurzer Stand der echten Meldungen für Bordkarte und Schiffsblatt */
+function posCheckText(now){
+  const last = lastReport();
+  return last ? `letzte Meldung vom Schiff vor ${fmtCountdown(now - last.t)}` : "noch keine Meldung vom Schiff";
 }
 
 /* ---------- GPS vom Handy an Bord ----------
-   Auf hoher See sieht keine Landstation das Schiff. Das Handy, das mitreist, kann deshalb seine GPS-Position teilen
+   Die einzige Quelle für die echte Schiffsposition: Das Handy, das mitreist, teilt seine GPS-Position
    (Schalter im Dialog „Positionsquelle“): beim Öffnen der App und danach alle paar Minuten, solange sie offen ist.
-   Ablage im gemeinsamen Speicher unter pos/ship; alle Geräte und der Push-Job lesen sie wie eine AIS-Meldung.
+   Ablage im gemeinsamen Speicher unter pos/ship; alle Geräte und der Positions-Job lesen sie.
    Geteilt und angenommen wird nur, was zum Schiff passt: auf See nahe der erwarteten Position oder der letzten
-   AIS-Meldung, im Hafen höchstens GPS_PORT_NM vom Liegeplatz – weiter weg ist das Handy auf Landgang. */
+   Meldung, im Hafen höchstens GPS_PORT_NM vom Liegeplatz – weiter weg ist das Handy auf Landgang. */
 const GPS_PORT_NM = 6;                                 /* so nah am Hafen gilt das Handy als „an Bord“ */
 let gpsPos = null;
 const onboard = {on:(() => { try{ return localStorage.getItem(LS + "gps") === "1"; }catch(e){ return false; } })(), last:0, busy:false, msg:""};
@@ -2187,7 +2180,7 @@ function renderGpsBox(){
   if(!box) return;
   const age = gpsPos ? ` Letzte geteilte GPS-Position vor ${fmtCountdown(Date.now() - gpsPos.t)}.` : "";
   box.innerHTML = `<div class="hl-push${onboard.on ? " on" : ""}"><b>${onboard.on ? "Dieses Handy teilt die GPS-Position des Schiffs" : "An Bord? GPS dieses Handys teilen"}</b>
-    <p>Auf hoher See erreicht keine Landstation das Schiff. Ist der Schalter an, sendet dieses Handy beim Öffnen der App seine GPS-Position, und alle sehen die echte Schiffsposition statt der Schätzung. GPS geht ohne Internet, zum Senden braucht es das Bord-WLAN. Nur am Handy einschalten, das mitreist. Im Hafen sendet es nur in der Nähe des Liegeplatzes, nicht auf Landgang.${age}</p>
+    <p>Die Schiffsposition kommt von diesem Handy. Ist der Schalter an, sendet dieses Handy beim Öffnen der App seine GPS-Position, und alle sehen die echte Schiffsposition statt der Schätzung. GPS geht ohne Internet, zum Senden braucht es das Bord-WLAN. Nur am Handy einschalten, das mitreist. Im Hafen sendet es nur in der Nähe des Liegeplatzes, nicht auf Landgang.${age}</p>
     <div class="row">${onboard.on
       ? `<button class="chip" type="button" data-gps="now">Jetzt senden</button><button class="chip" type="button" data-gps="off">Ausschalten</button>`
       : `<button class="btn primary" type="button" data-gps="on">GPS teilen einschalten</button>`}</div>
@@ -2204,9 +2197,10 @@ function pickFix(now){
   fresh.sort((a, b) => b.t - a.t);
   return fresh[0] || null;
 }
-/* Letzte AIS-Meldung, egal wie alt – zum Anzeigen, nicht zum Rechnen */
-function lastAis(){
-  return cfg.mode !== "schedule" && filePos && isFinite(filePos.t) ? filePos : null;
+/* Letzte echte Meldung, egal wie alt – zum Anzeigen, nicht zum Rechnen */
+function lastReport(){
+  if(cfg.mode === "schedule") return null;
+  return [filePos, gpsPos].filter(p => p && isFinite(p.t)).sort((a, b) => b.t - a.t)[0] || null;
 }
 
 /* Aktuelle Lage: Fahrplan als Rahmen, echte Meldung als Position */
@@ -2215,8 +2209,8 @@ function livePos(){
   const s = scheduleState(now);
   const fix = pickFix(now);
   const out = Object.assign({}, s, {src:"schedule", t:now, live:false, stale:false});
-  const last = lastAis();
-  /* Vor der Reise gibt es keine Fahrplanposition: dann zählt die letzte AIS-Meldung, auch wenn sie alt ist */
+  const last = lastReport();
+  /* Vor der Reise gibt es keine Fahrplanposition: dann zählt die letzte Meldung, auch wenn sie alt ist */
   if(!fix && last && s.phase === "pre"){
     Object.assign(out, {lat:last.lat, lon:last.lon, t:last.t, src:"stale", live:true, stale:true});
     if(isFinite(last.sog)) out.sog = last.sog;
@@ -2928,7 +2922,7 @@ function renderHighlights(focusId){
     else if(st.phase === "nah") tags.push(`<span class="tag live">in ${fmtCountdown(Math.max(60000, (st.eta || it.tPlan) - now))}</span>`);
     else if(st.phase === "vorbei") tags.push(`<span class="tag">vorbei</span>`);
     if(side) tags.push(`<span class="tag">${esc(side.split(" (")[0].replace(/^an /, ""))}</span>`);
-    if(it.live) tags.push(`<span class="tag" title="Der genaue Kurs steht nicht fest. Ein Hinweis kommt nur, wenn die AIS-Position das Schiff wirklich in der Nähe zeigt.">je nach Route</span>`);
+    if(it.live) tags.push(`<span class="tag" title="Der genaue Kurs steht nicht fest. Ein Hinweis kommt nur, wenn eine echte Position das Schiff wirklich in der Nähe zeigt.">je nach Route</span>`);
     if(it.tPlan && Unterwegs.dark(it.lat, it.lon, it.tPlan) && it.k !== "linie") tags.push(`<span class="tag" title="Zur geplanten Zeit ist es dort dunkel">bei Nacht</span>`);
     html += `<li id="hl-${it.id}" class="${st.phase === "vorbei" ? "past" : ""}">
       <div class="hd"><b>${it.top ? '<span class="star" title="Großer Höhepunkt">★</span> ' : ""}${esc(it.n)}</b>${tags.join("")}</div>
@@ -2941,7 +2935,7 @@ function renderHighlights(focusId){
   const total = HL.items.length, tops = HL.items.filter(i => i.top).length;
   body.innerHTML = `
     <div id="hlPush"></div>
-    <p>${total} Wegmarken liegen an der Strecke, ${tops} davon sind große Höhepunkte (★). Die Zeiten sind aus dem Fahrplan geschätzt; in Küstennähe rechnet die Seite mit der echten AIS-Position. Backbord ist links, Steuerbord rechts in Fahrtrichtung.</p>
+    <p>${total} Wegmarken liegen an der Strecke, ${tops} davon sind große Höhepunkte (★). Die Zeiten sind aus dem Fahrplan geschätzt; liegt eine frische GPS-Meldung vom Schiff vor, rechnet die Seite damit. Backbord ist links, Steuerbord rechts in Fahrtrichtung.</p>
     <div class="hl-filter">
       <button class="switch" data-view="ahead" aria-pressed="${hlView.ahead}">Ab jetzt</button>
       <button class="switch" data-view="top" aria-pressed="${hlView.top}">Nur ★</button>
@@ -3200,7 +3194,7 @@ async function loadLogbook(){
   return logbook;
 }
 const beaufort = kn => kn < 1 ? 0 : kn < 4 ? 1 : kn < 7 ? 2 : kn < 11 ? 3 : kn < 17 ? 4 : kn < 22 ? 5 : kn < 28 ? 6 : kn < 34 ? 7 : kn < 41 ? 8 : kn < 48 ? 9 : kn < 56 ? 10 : kn < 64 ? 11 : 12;
-const Q_LABEL = {ais:"AIS", "ais~":"AIS, gemittelt", hafen:"im Hafen", plan:"Fahrplan-Schätzung"};
+const Q_LABEL = {ais:"echte Meldung", "ais~":"echte Meldung, gemittelt", hafen:"im Hafen", plan:"Fahrplan-Schätzung"};
 /* Warnlage einer Stunde nach denselben Schwellen wie die Wetterwarnungen der Bordkarte – hier aber für das,
    was tatsächlich eingetreten ist. Liefert Kennungen: sturm, boeen, gewitter, starkregen, see4, see25, hitze. */
 function logWarnOf(sl){
@@ -3305,7 +3299,7 @@ function renderLogbook(){
     </div>`;
   }).join("");
   body.innerHTML = `
-    <p>Wie es wirklich war: Für jede Stunde seit der Abfahrt sind Position, Fahrt, Wetter und Seegang festgehalten – bisher ${all.length.toLocaleString("de-DE")} Stunden an ${days.length} Reisetagen. ${Math.round(100 * real / all.length)} % der Positionen stammen aus echten Meldungen (AIS, Hafen), der Rest ist aus dem Fahrplan geschätzt.</p>
+    <p>Wie es wirklich war: Für jede Stunde seit der Abfahrt sind Position, Fahrt, Wetter und Seegang festgehalten – bisher ${all.length.toLocaleString("de-DE")} Stunden an ${days.length} Reisetagen. ${Math.round(100 * real / all.length)} % der Positionen stammen aus echten Meldungen (GPS vom Handy, bis Ende 2026 AIS, Hafen), der Rest ist aus dem Fahrplan geschätzt.</p>
     <div class="statgrid">${tiles.map(([b, sp]) => `<div><b style="font-size:24px">${b}</b><span>${sp}</span></div>`).join("")}</div>
     <div class="foot" style="margin:0 0 6px"><button class="btn" id="logCsv" type="button">Alle Stundenwerte als CSV sichern</button></div>
     ${rows}
@@ -3419,7 +3413,7 @@ function etaFor(fix, idx){
   const nm = distNm(fix.lat, fix.lon, b.lat, b.lon);
   const leg = LEGS.find(l => l.to === idx);
   const planKn = leg && leg.kn ? leg.kn : 16;
-  /* Eine Prognose gibt es nur aus einer echten Meldung (AIS, GPS, von Hand). Ist die Position selbst nur aus dem
+  /* Eine Prognose gibt es nur aus einer echten Meldung (GPS, von Hand). Ist die Position selbst nur aus dem
      Fahrplan geschätzt, wäre „erwartet“ ein Rechenartefakt – dann gilt schlicht die geplante Ankunft.
      Gerechnet wird ab dem Zeitpunkt der Meldung, nicht ab jetzt: Eine Stunden alte Meldung liegt sonst zu spät. */
   const real = fix.phase === "sea" && fix.live && !fix.stale;
@@ -3452,8 +3446,8 @@ function renderNow(){
   el("srcLabel").textContent = fresh
     ? `${SRC_LABEL[fix.src]} · Meldung vor ${fmtCountdown(now - fix.t)}`
     : fix.stale
-      ? `${SRC_LABEL.stale} vor ${fmtCountdown(now - fix.t)} · ${aisCheckText(now)}`
-      : `${SRC_LABEL.schedule} · ${aisCheckText(now)}${fix.lastSeen ? ` · letzte AIS-Meldung vor ${fmtCountdown(now - fix.lastSeen.t)}` : ""}`;
+      ? `${SRC_LABEL.stale} vor ${fmtCountdown(now - fix.t)} · ${posCheckText(now)}`
+      : `${SRC_LABEL.schedule} · ${posCheckText(now)}`;
 
   let head = "", sub = "";
   if(fix.phase === "pre"){
@@ -3587,10 +3581,10 @@ function renderNow(){
     html:`<div class="ship-icon${fresh ? "" : " est"}"><svg viewBox="-13 -13 26 26" style="transform:rotate(${Math.round(fix.cog || 0)}deg)"><polygon points="0,-11 8,9 0,5 -8,9"/></svg></div>`,
     iconSize:[26, 26], iconAnchor:[13, 13]
   }));
-  shipMarker.setTooltipContent(`<b>${SHIP.name}</b><br>${clockIn(now, zone)} Bordzeit · ${sog === null ? "—" : num(sog, 1) + " kn"}<br>${fmtLat(fix.lat)} · ${fmtLon(fix.lon)}<br><span style="color:var(--ink-2)">${fix.stale ? `Letzte AIS-Meldung vor ${fmtCountdown(now - fix.t)}` : fix.live ? SRC_LABEL[fix.src] : "Fahrplan-Schätzung"}</span>`);
+  shipMarker.setTooltipContent(`<b>${SHIP.name}</b><br>${clockIn(now, zone)} Bordzeit · ${sog === null ? "—" : num(sog, 1) + " kn"}<br>${fmtLat(fix.lat)} · ${fmtLon(fix.lon)}<br><span style="color:var(--ink-2)">${fix.stale ? `Letzte Meldung vor ${fmtCountdown(now - fix.t)}` : fix.live ? SRC_LABEL[fix.src] : "Fahrplan-Schätzung"}</span>`);
   if(fix.lastSeen){
     lastSeenMarker.setLatLng([fix.lastSeen.lat, fix.lastSeen.lon]).setStyle({opacity:.9, fillOpacity:.25});
-    lastSeenMarker.setTooltipContent(`<b>Zuletzt per AIS gesehen</b><br>vor ${fmtCountdown(now - fix.lastSeen.t)}<br>${fmtLat(fix.lastSeen.lat)} · ${fmtLon(fix.lastSeen.lon)}`);
+    lastSeenMarker.setTooltipContent(`<b>Letzte Meldung vom Schiff</b><br>vor ${fmtCountdown(now - fix.lastSeen.t)}<br>${fmtLat(fix.lastSeen.lat)} · ${fmtLon(fix.lastSeen.lon)}`);
   } else lastSeenMarker.setStyle({opacity:0, fillOpacity:0});
   const lastCall = fix.prevIdx >= 0 ? fix.prevIdx : fix.portIdx;
   const sailedPts = !claim || lastCall < 0 ? [] : routeWay(lastCall);
@@ -3972,20 +3966,12 @@ function renderShipSheet(){
   const sourceLine = fix.live && !fix.stale
     ? `${SRC_LABEL[fix.src]}, Meldung vor ${fmtCountdown(now - fix.t)}`
     : fix.stale
-      ? `Letzte AIS-Meldung vor ${fmtCountdown(now - fix.t)} (${stampIn(fix.t, HOME.tz)} ${HOME.label}) · ${aisCheckText(now)}`
-      : `Fahrplan-Schätzung · ${aisCheckText(now)}${fix.lastSeen ? ` · zuletzt per AIS gesehen vor ${fmtCountdown(now - fix.lastSeen.t)} bei ${fmtLat(fix.lastSeen.lat)}, ${fmtLon(fix.lastSeen.lon)}` : ""}`;
+      ? `Letzte Meldung vom Schiff vor ${fmtCountdown(now - fix.t)} (${stampIn(fix.t, HOME.tz)} ${HOME.label})`
+      : `Fahrplan-Schätzung · ${posCheckText(now)}${fix.lastSeen ? ` bei ${fmtLat(fix.lastSeen.lat)}, ${fmtLon(fix.lastSeen.lon)}` : ""}`;
 
   let liveHint = "";
-  if(fix.stale) liveHint = `Diese Position ist die letzte AIS-Meldung, die der Abgleich empfangen hat. Sie ist ${fmtCountdown(now - fix.t)} alt; das Schiff hat sich seither weiterbewegt. ${aisCheckText(now)}.`;
-  else if(!fix.live){
-    liveHint = aisDown()
-      ? `Der AIS-Dienst aisstream.io nimmt derzeit keine Verbindung an; der Abgleich versucht es alle 5 Minuten weiter. Bis dahin steht hier die Fahrplan-Schätzung – bei einer Verspätung weicht sie von der echten Position ab. Vom Schiff aus hilft „An Bord: GPS teilen“.`
-      : aisCheck && aisCheck.error
-      ? `Der automatische AIS-Abgleich meldet einen Fehler: ${aisCheck.error}. Bitte den Schlüssel im Repository prüfen.`
-      : aisCheck
-        ? `Die Position wird alle 5 Minuten über AIS abgefragt. Landstationen empfangen das Schiff in Häfen und bis etwa 40 sm vor der Küste; auf hoher See bleibt es bei der Fahrplan-Schätzung. Die Anzeige aktualisiert sich von selbst.`
-        : `Der automatische AIS-Abgleich hat noch kein Ergebnis geliefert. Läuft er, erscheint hier die echte Position, sobald eine Landstation das Schiff empfängt.`;
-  }
+  if(fix.stale) liveHint = `Diese Position ist die letzte Meldung vom Schiff. Sie ist ${fmtCountdown(now - fix.t)} alt; das Schiff hat sich seither weiterbewegt.`;
+  else if(!fix.live) liveHint = `Die echte Position kommt vom Handy an Bord, das sein GPS teilt. Derzeit liegt keine frische Meldung vor, deshalb steht hier die Fahrplan-Schätzung – bei einer Verspätung weicht sie von der echten Position ab. Vom Schiff aus hilft „An Bord: GPS teilen“.`;
 
   let nextBlock = "";
   if(nextIdx >= 0 && nextIdx < CALLS.length && fix.phase !== "done"){
@@ -4287,7 +4273,7 @@ function openShip(){
   showSheet();
   history.replaceState(null, "", "#schiff");
   if(claim) map.flyTo([fix.lat, fix.lon], Math.max(map.getZoom(), 5), {duration:.9});
-  else toast(`Noch keine Live-Position – ${aisCheckText(Date.now())}.`);
+  else toast(`Noch keine Live-Position – ${posCheckText(Date.now())}.`);
 }
 shipMarker.on("click", openShip);
 
@@ -4402,8 +4388,8 @@ function syncCfgForm(){
   el("cfgManual").hidden = !(cfg.mode === "manual" || cfg.mode === "auto");
   const fix = livePos(), now = Date.now();
   el("cfgStatus").textContent = (fix.live
-    ? `Aktuell aktiv: ${SRC_LABEL[fix.src]}, Meldung vor ${fmtCountdown(now - fix.t)}.`
-    : `Aktuell aktiv: Fahrplan-Schätzung.`) + ` ${aisCheckText(now)}.`;
+    ? `Aktuell aktiv: ${SRC_LABEL[fix.src]}, Meldung vor ${fmtCountdown(now - fix.t)}`
+    : `Aktuell aktiv: Fahrplan-Schätzung (${posCheckText(now)})`);
 }
 el("cfgBtn").addEventListener("click", () => { syncCfgForm(); renderGpsBox(); dlg.showModal(); });
 el("gpsBtn").addEventListener("click", () => { syncCfgForm(); renderGpsBox(); dlg.showModal(); });

@@ -1,7 +1,7 @@
 /* Schickt Push-Nachrichten, sobald sich das Schiff einer Wegmarke nähert und wenn es sie passiert.
    Läuft im Positions-Job (alle 10 Min.) direkt nach scripts/fetch-position.mjs.
 
-   Position: frische AIS-Meldung aus out/position.json (höchstens 45 Min. alt), sonst der Fahrplan.
+   Position: frische Meldung aus out/position.json (höchstens 45 Min. alt), sonst der Fahrplan.
    Empfänger: Geräte, die in der App „Benachrichtigungen“ eingeschaltet haben (Firebase, Bereich push).
    Merkzettel: out/unterwegs-state.json – was schon gemeldet wurde; wandert mit auf den Branch position-data.
 
@@ -91,7 +91,7 @@ async function firebaseAuth(){
   return authQuery = "?auth=" + encodeURIComponent(tok.idToken);
 }
 
-/* GPS vom Handy an Bord (in der App geteilt, Bereich pos/ship): gilt wie eine AIS-Meldung, wenn sie frischer ist
+/* GPS vom Handy an Bord (in der App geteilt, Bereich pos/ship): gilt, wenn sie frischer ist als die Datei
    und zum Fahrplan passt – auf See höchstens 400 sm von der erwarteten Position, im Hafen höchstens 6 sm vom Liegeplatz. */
 let source = pos ? "ais" : "fahrplan";
 if(!DRY && base && sync.apiKey){
@@ -108,7 +108,7 @@ if(!DRY && base && sync.apiKey){
     }
   }catch(e){ console.log("GPS-Position nicht lesbar:", e.message); }
 }
-console.log(pos ? `Position: ${source === "gps" ? "GPS vom Handy" : "AIS"} ${pos.lat}, ${pos.lon}, ${pos.sog} kn, Kurs ${pos.cog}°` : "Position: keine frische Meldung, es gilt der Fahrplan");
+console.log(pos ? `Position: ${source === "gps" ? "GPS vom Handy" : "Datei"} ${pos.lat}, ${pos.lon}, ${pos.sog} kn, Kurs ${pos.cog}°` : "Position: keine frische Meldung, es gilt der Fahrplan");
 
 /* ---------- Was ist zu melden? ---------- */
 const stateFile = `${OUT}/unterwegs-state.json`;
