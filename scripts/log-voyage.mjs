@@ -1,10 +1,10 @@
 /* Logbuch der Reise: hält je Stunde fest, wo das Schiff war und wie Wetter und See dort waren.
    Läuft im Positions-Job bei jedem Durchgang; Arbeit fällt nur an, wenn eine Stunde fehlt.
 
-   out/spur.json     alle AIS-Meldungen der Reise (höchstens eine je 10 Minuten) – die tatsächlich gefahrene Spur
+   out/spur.json     alle echten Meldungen der Reise (höchstens eine je 10 Minuten) – die tatsächlich gefahrene Spur
    out/logbuch.json  je Stunde: Position, Fahrt, Kurs, Herkunft der Position, Wetter, Seegang
 
-   Position einer Stunde: nächste AIS-Meldung (±40 Min.), sonst zwischen zwei Meldungen gemittelt (Lücke bis 3 Std.),
+   Position einer Stunde: nächste echte Meldung (±40 Min.), sonst zwischen zwei Meldungen gemittelt (Lücke bis 3 Std.),
    sonst im Hafen der Liegeplatz, sonst die Fahrplan-Schätzung entlang des Seewegs. Die Herkunft steht dabei (q).
    Wetter und Seegang: Open-Meteo für genau diesen Ort und diese Stunde (Modellwerte, keine Messung an Bord).
    Fehlende Stunden – auch die vor dem Start des Logbuchs – werden nachgetragen, höchstens einige Tage je Lauf.
@@ -71,7 +71,7 @@ function scheduled(t){
   return {lat: c.lat, lon: c.lon, sog: 0, cog: null, q: "hafen"};
 }
 
-/* ---------- Spur: AIS-Meldungen sammeln ---------- */
+/* ---------- Spur: echte Meldungen sammeln ---------- */
 mkdirSync(OUT, {recursive: true});
 let spur = readJson(`${OUT}/spur.json`, null) || readJson(join(ROOT, "data/logbuch-spur.json"), []);
 spur = spur.filter(f => Array.isArray(f) && Number.isFinite(f[0]) && Number.isFinite(f[1]) && Number.isFinite(f[2]) && f[0] >= T0 - 6 * H).sort((a, b) => a[0] - b[0]);

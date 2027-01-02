@@ -27,14 +27,3 @@ export function loadCalls(){
   calls.forEach(c => { c.arrUtc = zoned(c.d1, c.arr, c.tz); c.depUtc = zoned(c.d2, c.dep, c.tz); });
   return calls;
 }
-
-/* Die Häfen, zwischen denen das Schiff laut Fahrplan gerade ist – samt dem Hafen davor, falls es sich verspätet hat.
-   Im Hafen: dieser Hafen, der davor und der danach. Leer vor und nach der Reise. */
-export function portsAround(calls, t){
-  const real = calls.filter(c => Number.isFinite(c.lat) && Number.isFinite(c.lon) && (c.arrUtc || c.depUtc));
-  const time = c => c.arrUtc ?? c.depUtc;
-  let i = -1;
-  for(let k = 0; k < real.length; k++) if(time(real[k]) <= t) i = k;
-  if(i < 0 || (i === real.length - 1 && t > time(real[i]) + 86400000)) return [];
-  return [real[i - 1], real[i], real[i + 1]].filter(Boolean);
-}

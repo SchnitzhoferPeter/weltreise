@@ -109,45 +109,35 @@ Der Entwurf liegt als Design-Canvas vor: https://claude.ai/code/artifact/2898c28
 
 ## Woher kommt die Schiffsposition?
 
-aisstream.io erlaubt keine Verbindungen direkt aus dem Browser. Deshalb holt ein Job im
-Repository die Position serverseitig und die Seite liest nur noch das Ergebnis:
+Die echte Position kommt vom Handy, das mitreist. Der frühere AIS-Abgleich über aisstream.io ist entfallen: Der
+Dienst wurde am 31. Dez. 2026 eingestellt, und eine andere kostenlose AIS-Quelle gibt es nicht. Das Repository-Secret
+`AISSTREAM_KEY` wird nicht mehr gebraucht.
 
-1. **AIS-Abgleich über GitHub Action** (`.github/workflows/position.yml`, Skript
-   `scripts/fetch-position.mjs`): fragt alle 5 Minuten ab, lauscht je bis 4 Minuten auf eine
-   Positionsmeldung der MMSI 247282900 und schreibt `position.json` und `status.json` auf den
-   Branch `position-data`. Die Seite liest beide von `raw.githubusercontent.com`.
-   Voraussetzung: das Repository-Secret **`AISSTREAM_KEY`** (Settings → Secrets and variables →
-   Actions).
+1. **GPS vom Handy an Bord.** Am Handy, das mitreist, unter **An Bord: GPS teilen** einschalten: Beim Öffnen der
+   App und danach alle paar Minuten, solange sie offen ist, sendet das Handy seine GPS-Position in den gemeinsamen
+   Speicher (`pos/ship`). Alle Geräte lesen sie direkt. GPS geht ohne Internet, zum Senden braucht es das
+   Bord-WLAN. Gesendet und angenommen wird nur, was zum Schiff passt: auf See höchstens 400 sm von der erwarteten
+   Position, im Hafen höchstens 6 sm vom Liegeplatz – weiter weg ist das Handy auf Landgang. Voraussetzung: die
+   Regeln aus `database.rules.json` (Bereich `pos`) sind eingespielt.
+   Meldungen älter als 18 Stunden gelten nicht mehr als aktuelle Position; die Seite zeigt sie aber weiterhin als
+   Marke „Letzte Meldung vom Schiff“.
+2. **Positions-Job** (`.github/workflows/position.yml`, Skript `scripts/fetch-position.mjs`): holt alle 5 Minuten
+   die geteilte GPS-Position, prüft sie gegen den Fahrplan und schreibt `position.json` und `status.json` auf den
+   Branch `position-data`. Daraus entstehen Logbuch und Spur, und die Wegmarken-Meldungen rechnen damit; der Seite
+   dient die Datei als Rückfall.
    **Dauerlauf statt Zeitplan:** GitHub startet Zeitplan-Jobs nur nach Möglichkeit. Gemessen bis 28. Nov. 2026
-   waren es 3 bis 5 Starts am Tag statt der eingestellten 144 (mittlerer Abstand 4,5 Stunden, alle Läufe
-   fehlerfrei) – das Schiff wurde also meist gar nicht abgefragt. Deshalb bleibt ein Lauf jetzt gut fünf Stunden
-   aktiv; danach startet ein zweiter kleiner Job den nächsten Lauf – auch dann, wenn GitHub den Runner mittendrin
-   beendet. Der Zeitplan (alle 20 Minuten) ist nur noch die Rückversicherung, falls die Kette doch reißt. Nach dem Übernehmen nach `main` einmal unter „Actions“ von Hand starten.
-   Veröffentlicht wird nur bei wesentlicher Änderung (neue Position, Empfang ja/nein, gemeldete Wegmarke) und
-   sonst alle 30 Minuten, damit der Branch klein bleibt. Neben der normalen Positionsmeldung nimmt das Skript
-   auch die AIS-Langstreckenmeldung (Typ 27) an.
-   Meldungen älter als 18 Stunden gelten nicht mehr als aktuelle Position; die Seite zeigt sie
-   aber weiterhin als „Letzte AIS-Meldung vor …“ (vor der Reise als Schiffsposition, unterwegs als
-   Marke „zuletzt gesehen“). `status.json` zeigt, wann zuletzt geprüft wurde und ob das Schiff in
-   Reichweite einer Landstation war. Der Job kennt einen Diagnosemodus (Eingabe „diag“ beim
-   manuellen Start), der alle Schiffe im Mittelmeer zählt und prüft, ob die Deliziosa darunter ist.
-2. **GPS vom Handy an Bord** – für die hohe See, wo keine Landstation das Schiff erreicht. Am Handy, das
-   mitreist, unter **An Bord: GPS teilen** einschalten: Beim Öffnen der App und danach alle paar Minuten, solange
-   sie offen ist, sendet das Handy seine GPS-Position in den gemeinsamen Speicher (`pos/ship`). Alle Geräte und
-   der Push-Job nutzen sie wie eine AIS-Meldung; es gilt die jeweils frischere. GPS geht ohne Internet, zum Senden
-   braucht es das Bord-WLAN. Gesendet und angenommen wird nur, was zum Schiff passt: laut Fahrplan auf See und
-   höchstens 400 sm von der erwarteten Position (oder passend zur letzten AIS-Meldung). Im Hafen sendet das Handy
-   nur bis 6 sm vom Liegeplatz – weiter weg ist es auf Landgang. Voraussetzung: die Regeln aus
-   `database.rules.json` (Bereich `pos`) sind eingespielt.
+   waren es 3 bis 5 Starts am Tag statt der eingestellten 144. Deshalb bleibt ein Lauf gut fünf Stunden aktiv;
+   danach startet ein zweiter kleiner Job den nächsten Lauf – auch dann, wenn GitHub den Runner mittendrin
+   beendet. Der Zeitplan (alle 20 Minuten) ist nur die Rückversicherung, falls die Kette doch reißt.
+   Veröffentlicht wird nur bei wesentlicher Änderung (neue Position, gemeldete Wegmarke) und sonst alle
+   30 Minuten, damit der Branch klein bleibt.
 3. **Manuell eingetragene Position** – im Dialog **Positionsquelle** eintippen, gilt nur im
    eigenen Browser. „Position als JSON kopieren“ liefert den Inhalt für eine Notlösung über
    `data/position.json` im Repository.
 4. **Fahrplan-Schätzung** – Großkreis zwischen den beiden Häfen, zeitlich interpoliert.
    Immer verfügbar, deutlich als Schätzung gekennzeichnet.
 
-Terrestrisches AIS erreicht das Schiff in Häfen und bis etwa 40 sm vor der Küste. Auf hoher See
-bleibt es bei der Schätzung; dafür bräuchte es ein bezahltes Satelliten-AIS-Abo, das der Job
-ebenso einlesen könnte.
+Ohne Meldung vom Handy bleibt es bei der Schätzung. Eine bezahlte AIS-Schnittstelle könnte der Job ebenso einlesen.
 
 ## Benachrichtigungen zu Wegmarken
 
@@ -157,12 +147,12 @@ Die Wegmarken stehen in `data/unterwegs.json`, je Etappe in Fahrtrichtung geordn
 - **Weg je Etappe:** Abfahrtshafen → Wegmarken → Zielhafen. Daraus ergibt sich die geplante Uhrzeit jeder
   Passage, und die Fahrplan-Schätzung der Schiffsposition folgt diesem Weg (etwa durch die Straße von Gibraltar)
   statt dem Großkreis über Land.
-- **Mit AIS-Position** (höchstens 45 Minuten alt): „nähert sich“ ab dem Umkreis `r` der Wegmarke, mindestens
+- **Mit echter Position** (höchstens 45 Minuten alt): „nähert sich“ ab dem Umkreis `r` der Wegmarke, mindestens
   aber eine halbe Stunde Fahrt vorher; „querab“, sobald sie 75° oder mehr seitlich liegt. Die Seite
   (Backbord/Steuerbord) kommt dann aus dem echten Kurs.
-- **Ohne AIS** (hohe See) gilt die geplante Uhrzeit; die Nachricht sagt dann „laut Fahrplan“.
+- **Ohne echte Position** gilt die geplante Uhrzeit; die Nachricht sagt dann „laut Fahrplan“.
 - Wegmarken mit `live: true` liegen an einer Route, die nicht feststeht (z. B. Seto-Inlandsee oder außen um
-  Shikoku). Für sie kommt ein Hinweis nur, wenn die AIS-Position das Schiff wirklich in der Nähe zeigt.
+  Shikoku). Für sie kommt ein Hinweis nur, wenn eine echte Position das Schiff wirklich in der Nähe zeigt.
 
 **Push bei geschlossener App.** Der Positions-Job ruft alle 5 Minuten `scripts/notify-highlights.mjs` auf. Das
 Skript verschickt die Nachrichten per Web Push an alle Geräte, die in der App „Benachrichtigungen einschalten“
@@ -211,10 +201,10 @@ als CSV sichern“ liefert die Rohdaten für Excel.
 
 Der Positions-Job schreibt dafür bei jedem Durchgang fort (`scripts/log-voyage.mjs`, Branch `position-data`):
 
-- `spur.json` – alle AIS-Meldungen der Reise, höchstens eine je 10 Minuten: die tatsächlich gefahrene Spur.
+- `spur.json` – alle echten Meldungen (GPS, bis Ende 2026 AIS) der Reise, höchstens eine je 10 Minuten: die tatsächlich gefahrene Spur.
 - `logbuch.json` – je Stunde Position, Fahrt, Kurs, Herkunft der Position, Wetter und Seegang.
 
-Die Position einer Stunde kommt aus der nächsten AIS-Meldung (±40 Min.), sonst gemittelt zwischen zwei Meldungen
+Die Position einer Stunde kommt aus der nächsten echten Meldung (±40 Min.), sonst gemittelt zwischen zwei Meldungen
 (Lücke bis 3 Std.), im Hafen vom Liegeplatz, sonst aus der Fahrplan-Schätzung entlang des Seewegs; die Herkunft steht
 bei jedem Wert. Wetter und Seegang liefert Open-Meteo für genau diesen Ort und diese Stunde – Modellwerte, keine
 Messung an Bord. Fehlt eine Stunde oder ihr Wetter, wird sie nachgetragen (drei Tage je Durchgang, nach einem Fehler
